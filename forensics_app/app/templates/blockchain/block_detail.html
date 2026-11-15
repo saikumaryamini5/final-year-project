@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block page_icon %}<i class="bi bi-box me-2 text-warning"></i>{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="mt-1">
+  <ol class="breadcrumb breadcrumb-sm mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-warning">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('blockchain.ledger_dashboard') }}" class="text-warning">Blockchain Ledger</a></li>
+    <li class="breadcrumb-item active text-muted">Block #{{ block.block_index }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block page_actions %}
+{% if prev_block %}
+<a href="{{ url_for('blockchain.block_detail', block_index=prev_block.block_index) }}" class="btn btn-outline-secondary btn-sm">
+  <i class="bi bi-arrow-left me-1"></i>Block #{{ prev_block.block_index }}
+</a>
+{% endif %}
+{% if next_block %}
+<a href="{{ url_for('blockchain.block_detail', block_index=next_block.block_index) }}" class="btn btn-outline-secondary btn-sm">
+  Block #{{ next_block.block_index }}<i class="bi bi-arrow-right ms-1"></i>
+</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+
+<div class="row g-4">
+  <!-- Left column: Block Metadata & Payload -->
+  <div class="col-lg-7">
+    <div class="fc-panel mb-4">
+      <div class="fc-panel-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 text-light fw-semibold">
+          <i class="bi bi-info-circle me-2 text-warning"></i>Block Specification &amp; Payload
+        </h6>
+        <span class="badge {% if block.block_index == 0 %}bg-warning text-dark{% else %}bg-secondary{% endif %} font-mono">
+          Block Index: {{ block.block_index }}
+        </span>
+      </div>
+      <div class="fc-panel-body">
+        <table class="table fc-detail-table mb-0">
+          <tbody>
+            <tr>
+              <td class="text-muted">Evidence ID</td>
+              <td>
+                {% if block.block_index == 0 %}
+                <span class="badge bg-dark font-mono text-warning">GENESIS SENTINEL</span>
+                {% else %}
+                <a href="{{ url_for('evidence.detail', evidence_id=block.evidence_id) }}" class="font-mono text-warning fw-bold">
+                  {{ block.evidence_id }}
+                </a>
+                {% endif %}
+              </td>
+            </tr>
+            <tr>
+              <td class="text-muted">Custody Action</td>
+              <td>
+                <span class="fc-badge fc-badge-{{ block.action }}">
+                  <i class="bi {{ block.action_icon() }} me-1"></i>{{ block.action | title }}
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <td class="text-muted">Actor / User</td>
+              <td class="text-light">{{ block.performed_by }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Timestamp (UTC)</td>
+              <td class="text-light font-mono">{{ block.timestamp.strftime('%Y-%m-%d %H:%M:%S UTC') }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Event Details</td>
+              <td class="text-light">{{ block.event_detail or '—' }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Tamper Status</td>
+              <td>
+                {% if block.is_tampered %}
+                <span class="badge bg-danger"><i class="bi bi-x-circle-fill me-1"></i>Tampered / Mismatched</span>
+                {% else %}
+                <span class="badge bg-success"><i class="bi bi-shield-check me-1"></i>Intact &amp; Verified</span>
+                {% endif %}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Raw Canonical JSON Payload -->
+    <div class="fc-panel">
+      <div class="fc-panel-header">
+        <h6 class="mb-0 text-light fw-semibold">
+          <i class="bi bi-file-code me-2 text-info"></i>Canonical Payload (Hashed Representation)
+        </h6>
+      </div>
+      <div class="fc-panel-body">
+        <p class="small text-muted mb-2">
+          This exact deterministic UTF-8 canonical JSON is passed into <code>hashlib.sha256()</code> to seal this block:
+        </p>
+        <pre class="bg-black text-warning p-3 rounded font-mono small mb-0" style="max-height:240px; overflow-y:auto;"><code>{{ canonical_payload }}</code></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right column: Cryptographic Hashes & Linkage -->
+  <div class="col-lg-5">
+    <div class="fc-panel mb-4">
+      <div class="fc-panel-header">
+        <h6 class="mb-0 text-light fw-semibold">
+          <i class="bi bi-shield-lock me-2 text-warning"></i>Cryptographic Hashes
+        </h6>
+      </div>
+      <div class="fc-panel-body">
+        <div class="mb-3">
+          <div class="text-muted small mb-1 fw-semibold">Stored Current Block Hash (SHA-256)</div>
+          <code class="d-block font-mono text-warning text-break bg-black p-2 rounded small">
+            {{ block.block_hash }}
+          </code>
+        </div>
+        <div class="mb-3">
+          <div class="text-muted small mb-1 fw-semibold">Live Recomputed Hash (from canonical payload)</div>
+          <code class="d-block font-mono text-{% if hash_valid %}success{% else %}danger{% endif %} text-break bg-black p-2 rounded small">
+            {{ recomputed_hash }}
+          </code>
+          <div class="mt-1 small">
+            {% if hash_valid %}
+            <span class="text-success"><i class="bi bi-check-circle-fill me-1"></i>Live recomputed hash strictly matches stored hash.</span>
+            {% else %}
+            <span class="text-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i>HASH MISMATCH! Block data was modified.</span>
+            {% endif %}
+          </div>
+        </div>
+        <div>
+          <div class="text-muted small mb-1 fw-semibold">Previous Block Hash (Chain Link)</div>
+          <code class="d-block font-mono text-secondary text-break bg-black p-2 rounded small">
+            {{ block.previous_hash }}
+          </code>
+          <div class="mt-1 small text-muted">
+            {% if block.block_index == 0 %}
+            Genesis block sentinel (64 zeros)
+            {% elif prev_block %}
+            Matches Block #{{ prev_block.block_index }} hash: 
+            <span class="{% if block.previous_hash == prev_block.block_hash %}text-success{% else %}text-danger{% endif %}">
+              {{ '✓ Valid Link' if block.previous_hash == prev_block.block_hash else '✗ Broken Link' }}
+            </span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Architecture Note -->
+    <div class="fc-panel">
+      <div class="fc-panel-header">
+        <h6 class="mb-0 text-light fw-semibold">
+          <i class="bi bi-diagram-3 me-2 text-warning"></i>Tamper-Evident Architecture
+        </h6>
+      </div>
+      <div class="fc-panel-body small text-muted">
+        <p class="mb-2">
+          Any unauthorized modification to this block's fields changes its SHA-256 digest, which breaks the <code>previous_hash</code> link of the succeeding block, invalidating the remainder of the chain.
+        </p>
+        <p class="mb-0">
+          In Phase 3, this local hash-linked structure will be bridged to Hyperledger Fabric for multi-party distributed consensus.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

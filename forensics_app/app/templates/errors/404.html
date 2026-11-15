@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Not Found (404) | ForensicChain{% endblock %}
+{% block content %}
+<div class="row justify-content-center pt-5">
+  <div class="col-md-6 text-center">
+    <div class="p-4 bg-dark border border-secondary rounded shadow-lg">
+      <i class="bi bi-question-circle fs-1 text-secondary"></i>
+      <h3 class="text-light fw-bold mt-2">404 &mdash; Page Not Found</h3>
+      <p class="text-muted">The requested investigation resource or record does not exist.</p>
+      <div class="mt-4">
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-warning btn-sm text-dark fw-semibold">
+          <i class="bi bi-house-door-fill me-1"></i> Return to Dashboard
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

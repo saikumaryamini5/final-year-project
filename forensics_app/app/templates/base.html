@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ page_title }} | ForensicChain{% endblock %}</title>
+
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <!-- Custom CSS -->
+  <link href="{{ url_for('static', filename='css/main.css') }}" rel="stylesheet" />
+
+  {% block extra_css %}{% endblock %}
+</head>
+<body class="fc-body">
+
+  <!-- ===== TOP NAVIGATION BAR ===== -->
+  <nav class="navbar fc-topbar px-3 py-0" id="topbar">
+    <div class="d-flex align-items-center gap-3">
+      <!-- Sidebar toggle button -->
+      <button class="btn btn-link p-0 fc-sidebar-toggle" id="sidebarToggle" title="Toggle Sidebar">
+        <i class="bi bi-list fs-4 text-light"></i>
+      </button>
+
+      <!-- Brand -->
+      <a class="navbar-brand fc-brand mb-0" href="{{ url_for('main.dashboard') }}">
+        <i class="bi bi-shield-lock-fill me-2 text-warning"></i>
+        <span class="fw-bold text-light">ForensicChain</span>
+        <span class="fc-brand-sub ms-2 text-muted d-none d-md-inline">Digital Forensics Platform</span>
+      </a>
+    </div>
+
+    <!-- Right side controls -->
+    <div class="d-flex align-items-center gap-3">
+      <!-- Phase badge -->
+      <span class="badge bg-warning text-dark fw-bold">Phase 7: Zero-Trust &amp; Forensic Reliability</span>
+
+      <!-- Clock -->
+      <span class="text-muted small font-mono" id="topbarClock"></span>
+
+      <!-- Alert indicator -->
+      <div class="fc-alert-indicator" title="No active alerts">
+        <i class="bi bi-bell text-light"></i>
+      </div>
+
+      <!-- User badge / Account controls -->
+      {% if current_user %}
+      <div class="d-flex align-items-center gap-2">
+        <div class="fc-user-badge">
+          <i class="bi bi-person-badge-fill text-warning me-1"></i>
+          <span class="text-light small fw-semibold">{{ current_user.full_name }}</span>
+          <span class="badge bg-secondary ms-1 small" style="font-size:0.7rem;">{{ current_user.role }}</span>
+        </div>
+        <a href="{{ url_for('auth.change_password') }}" class="btn btn-outline-secondary btn-sm py-0 px-2" title="Change Password">
+          <i class="bi bi-key"></i>
+        </a>
+        <form method="POST" action="{{ url_for('auth.logout') }}" class="d-inline mb-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" title="Log Out (POST-only)">
+            <i class="bi bi-box-arrow-right"></i>
+          </button>
+        </form>
+      </div>
+      {% else %}
+      <a href="{{ url_for('auth.login') }}" class="btn btn-outline-warning btn-sm">
+        <i class="bi bi-box-arrow-in-right me-1"></i> Login
+      </a>
+      {% endif %}
+    </div>
+  </nav>
+
+  <div class="d-flex fc-layout-wrapper">
+
+    <!-- ===== SIDEBAR NAVIGATION ===== -->
+    <nav class="fc-sidebar" id="sidebar">
+      <div class="fc-sidebar-header">
+        <small class="text-uppercase text-muted fw-bold tracking-wide px-3">Navigation</small>
+      </div>
+
+      <ul class="fc-nav list-unstyled mb-0">
+
+        <!-- Overview -->
+        <li>
+          <a href="{{ url_for('main.dashboard') }}"
+             class="fc-nav-link {% if request.endpoint == 'main.dashboard' %}active{% endif %}">
+            <i class="bi bi-grid-1x2-fill fc-nav-icon"></i>
+            <span>Overview Dashboard</span>
+          </a>
+        </li>
+
+        <li class="fc-nav-section-label">Evidence</li>
+
+        <!-- Evidence Management -->
+        <li>
+          <a href="{{ url_for('evidence.list_evidence') }}"
+             class="fc-nav-link {% if request.endpoint == 'evidence.list_evidence' %}active{% endif %}">
+            <i class="bi bi-folder2-open fc-nav-icon"></i>
+            <span>Evidence Management</span>
+          </a>
+        </li>
+
+        <!-- Evidence Upload -->
+        <li>
+          <a href="{{ url_for('evidence.upload') }}"
+             class="fc-nav-link {% if request.endpoint == 'evidence.upload' %}active{% endif %}">
+            <i class="bi bi-cloud-upload fc-nav-icon"></i>
+            <span>Evidence Upload</span>
+          </a>
+        </li>
+
+        <li class="fc-nav-section-label">Investigation &amp; Analysis</li>
+
+        <!-- Threat Dashboard -->
+        <li>
+          <a href="{{ url_for('investigation.dashboard') }}"
+             class="fc-nav-link {% if request.endpoint == 'investigation.dashboard' %}active{% endif %}">
+            <i class="bi bi-shield-shaded fc-nav-icon"></i>
+            <span>Threat Dashboard</span>
+          </a>
+        </li>
+
+        <!-- Relationship Graph -->
+        <li>
+          <a href="{{ url_for('investigation.relationship_graph') }}"
+             class="fc-nav-link {% if request.endpoint == 'investigation.relationship_graph' %}active{% endif %}">
+            <i class="bi bi-diagram-3-fill fc-nav-icon"></i>
+            <span>Relationship Graph</span>
+          </a>
+        </li>
+
+        <!-- Exfiltration Pathways -->
+        <li>
+          <a href="{{ url_for('investigation.exfiltration_analysis') }}"
+             class="fc-nav-link {% if request.endpoint == 'investigation.exfiltration_analysis' %}active{% endif %}">
+            <i class="bi bi-box-arrow-up-right fc-nav-icon"></i>
+            <span>Exfiltration Pathways</span>
+          </a>
+        </li>
+
+        <!-- Multi-Case Correlation -->
+        <li>
+          <a href="{{ url_for('investigation.multi_case_correlation') }}"
+             class="fc-nav-link {% if request.endpoint == 'investigation.multi_case_correlation' %}active{% endif %}">
+            <i class="bi bi-intersect fc-nav-icon"></i>
+            <span>Multi-Case Correlation</span>
+          </a>
+        </li>
+
+        <!-- Investigation Cases -->
+        <li>
+          <a href="{{ url_for('investigation.list_cases') }}"
+             class="fc-nav-link {% if request.endpoint and request.endpoint.startswith('investigation.case') %}active{% endif %}">
+            <i class="bi bi-briefcase fc-nav-icon"></i>
+            <span>Investigation Cases</span>
+          </a>
+        </li>
+
+        <!-- Forensic Timeline -->
+        <li>
+          <a href="{{ url_for('investigation.timeline') }}"
+             class="fc-nav-link {% if request.endpoint == 'investigation.timeline' %}active{% endif %}">
+            <i class="bi bi-clock-history fc-nav-icon"></i>
+            <span>Forensic Timeline</span>
+          </a>
+        </li>
+
+        <!-- Forensic Analysis -->
+        <li>
+          <a href="{{ url_for('analysis.analysis_home') }}"
+             class="fc-nav-link {% if request.endpoint == 'analysis.analysis_home' %}active{% endif %}">
+            <i class="bi bi-search fc-nav-icon"></i>
+            <span>Forensic Analysis</span>
+          </a>
+        </li>
+
+        <!-- Insider Threat (Phase 1/Legacy) -->
+        <li>
+          <a href="{{ url_for('analysis.insider_threat') }}"
+             class="fc-nav-link {% if request.endpoint == 'analysis.insider_threat' %}active{% endif %}">
+            <i class="bi bi-person-exclamation fc-nav-icon"></i>
+            <span>Threat Overview</span>
+          </a>
+        </li>
+
+        <li class="fc-nav-section-label">Custody &amp; Tracking</li>
+
+        <!-- Blockchain Ledger -->
+        <li>
+          <a href="{{ url_for('blockchain.ledger_dashboard') }}"
+             class="fc-nav-link {% if request.endpoint and request.endpoint.startswith('blockchain.') %}active{% endif %}">
+            <i class="bi bi-shield-check fc-nav-icon"></i>
+            <span>Blockchain Ledger</span>
+          </a>
+        </li>
+
+        <!-- Chain of Custody -->
+        <li>
+          <a href="{{ url_for('custody.custody_log') }}"
+             class="fc-nav-link {% if request.endpoint == 'custody.custody_log' %}active{% endif %}">
+            <i class="bi bi-link-45deg fc-nav-icon"></i>
+            <span>Chain of Custody</span>
+          </a>
+        </li>
+
+        <!-- Investigation Timeline -->
+        <li>
+          <a href="{{ url_for('main.timeline') }}"
+             class="fc-nav-link {% if request.endpoint == 'main.timeline' %}active{% endif %}">
+            <i class="bi bi-clock-history fc-nav-icon"></i>
+            <span>Investigation Timeline</span>
+          </a>
+        </li>
+
+        <li class="fc-nav-section-label">Output &amp; Verification</li>
+
+        <!-- Reports -->
+        <li>
+          <a href="{{ url_for('reports.reports_home') }}"
+             class="fc-nav-link {% if request.endpoint == 'reports.reports_home' %}active{% endif %}">
+            <i class="bi bi-file-earmark-bar-graph fc-nav-icon"></i>
+            <span>Reports &amp; Audit</span>
+          </a>
+        </li>
+
+        <!-- Report Authentication -->
+        <li>
+          <a href="{{ url_for('reports.verify_report_endpoint') }}"
+             class="fc-nav-link {% if request.endpoint == 'reports.verify_report_endpoint' %}active{% endif %}">
+            <i class="bi bi-patch-check-fill fc-nav-icon text-warning"></i>
+            <span>Verify Report</span>
+          </a>
+        </li>
+
+        <li class="fc-nav-section-label">Administration &amp; DR</li>
+
+        <!-- Security Dashboard (Phase 7) -->
+        <li>
+          <a href="{{ url_for('admin.security_dashboard') }}"
+             class="fc-nav-link {% if request.endpoint == 'admin.security_dashboard' %}active{% endif %}">
+            <i class="bi bi-shield-shaded fc-nav-icon text-danger"></i>
+            <span>Security &amp; Integrity</span>
+          </a>
+        </li>
+
+        <!-- Admin Dashboard -->
+        <li>
+          <a href="{{ url_for('admin.dashboard') }}"
+             class="fc-nav-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}">
+            <i class="bi bi-speedometer2 fc-nav-icon text-info"></i>
+            <span>Admin Dashboard</span>
+          </a>
+        </li>
+
+        <!-- User Accounts -->
+        <li>
+          <a href="{{ url_for('auth.list_users') }}"
+             class="fc-nav-link {% if request.endpoint and request.endpoint.startswith('auth.') %}active{% endif %}">
+            <i class="bi bi-people-fill fc-nav-icon"></i>
+            <span>Investigator Accounts</span>
+          </a>
+        </li>
+
+        <!-- Centralized Audit Log -->
+        <li>
+          <a href="{{ url_for('admin.audit_logs') }}"
+             class="fc-nav-link {% if request.endpoint == 'admin.audit_logs' %}active{% endif %}">
+            <i class="bi bi-journal-text fc-nav-icon text-warning"></i>
+            <span>Centralized Audit Log</span>
+          </a>
+        </li>
+
+        <!-- Backup & Recovery -->
+        <li>
+          <a href="{{ url_for('admin.backup_management') }}"
+             class="fc-nav-link {% if request.endpoint == 'admin.backup_management' %}active{% endif %}">
+            <i class="bi bi-cloud-arrow-down-fill fc-nav-icon text-success"></i>
+            <span>Backup &amp; Recovery</span>
+          </a>
+        </li>
+
+        <!-- Settings -->
+        <li>
+          <a href="{{ url_for('settings.settings_home') }}"
+             class="fc-nav-link {% if request.endpoint == 'settings.settings_home' %}active{% endif %}">
+            <i class="bi bi-gear fc-nav-icon"></i>
+            <span>Settings</span>
+          </a>
+        </li>
+
+      </ul>
+
+      <!-- Sidebar footer -->
+      <div class="fc-sidebar-footer">
+        <div class="fc-sidebar-footer-inner px-3 py-2">
+          <div class="text-muted small">
+            <i class="bi bi-info-circle me-1"></i>
+            <span>ForensicChain v7.0.0</span>
+          </div>
+          <div class="text-muted" style="font-size:0.68rem;">Phase 7: Zero-Trust &amp; Forensic Reliability</div>
+        </div>
+      </div>
+    </nav>
+
+    <!-- ===== MAIN CONTENT AREA ===== -->
+    <main class="fc-main-content flex-grow-1" id="mainContent">
+
+      <!-- Page Header -->
+      <div class="fc-page-header px-4 py-3 border-bottom">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div>
+            <h4 class="mb-0 fw-semibold text-light">
+              {% block page_icon %}<i class="bi bi-grid-1x2-fill me-2 text-warning"></i>{% endblock %}
+              {{ page_title }}
+            </h4>
+            {% block breadcrumb %}
+            <nav aria-label="breadcrumb" class="mt-1">
+              <ol class="breadcrumb breadcrumb-sm mb-0">
+                <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-warning">Dashboard</a></li>
+                <li class="breadcrumb-item active text-muted">{{ page_title }}</li>
+              </ol>
+            </nav>
+            {% endblock %}
+          </div>
+          <div class="d-flex gap-2">
+            {% block page_actions %}{% endblock %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Flash Messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="px-4 pt-3">
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }} alert-dismissible fade show fc-alert" role="alert">
+                <i class="bi bi-{% if category == 'success' %}check-circle{% elif category == 'danger' %}exclamation-triangle{% elif category == 'warning' %}exclamation-circle{% else %}info-circle{% endif %}-fill me-2"></i>
+                {{ message }}
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <!-- Page Body -->
+      <div class="fc-content-body px-4 py-4">
+        {% block content %}{% endblock %}
+      </div>
+
+    </main>
+  </div><!-- /.fc-layout-wrapper -->
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="fc-footer text-center py-2">
+    <small class="text-muted">
+      ForensicChain &mdash; Social Media &amp; Messaging Forensic Analysis Platform &mdash;
+      <strong class="text-warning">Research Prototype</strong> &mdash; Not for production use.
+      &copy; 2024 Corporate Insider Threat Investigation Unit.
+    </small>
+  </footer>
+
+  <!-- Bootstrap 5 JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Custom JS -->
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

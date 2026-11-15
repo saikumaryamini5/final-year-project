@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+
+{% block title %}Investigation Cases | ForensicChain{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <!-- Breadcrumbs & Header -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-warning text-decoration-none">Home</a></li>
+          <li class="breadcrumb-item"><a href="{{ url_for('investigation.dashboard') }}" class="text-warning text-decoration-none">Investigation</a></li>
+          <li class="breadcrumb-item active text-light" aria-current="page">Cases</li>
+        </ol>
+      </nav>
+      <h2 class="text-light fw-bold mb-0">
+        <i class="bi bi-briefcase-fill text-primary me-2"></i>Investigation Cases
+      </h2>
+      <p class="text-muted small mb-0">
+        Formal Corporate Insider-Threat Inquiries Linked to Blockchain Chain-of-Custody
+      </p>
+    </div>
+    <div>
+      <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newCaseModal">
+        <i class="bi bi-plus-circle me-1"></i>New Investigation Case
+      </button>
+    </div>
+  </div>
+
+  <!-- Flash Messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <!-- Cases Table Card -->
+  <div class="card fc-card bg-dark border-secondary">
+    <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center">
+      <span class="text-light fw-semibold">Case Directory ({{ cases|length }} Total)</span>
+      <span class="text-muted small">Cryptographically sealed on creation</span>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-dark table-hover align-middle mb-0">
+          <thead>
+            <tr class="text-muted small">
+              <th>Case ID</th>
+              <th>Title & Description</th>
+              <th>Severity</th>
+              <th>Status</th>
+              <th>Assigned To</th>
+              <th>Linked Evidence</th>
+              <th>Created Date</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in cases %}
+            <tr>
+              <td>
+                <span class="font-mono text-warning fw-bold">{{ c.case_id }}</span>
+              </td>
+              <td>
+                <span class="text-light fw-semibold">{{ c.title }}</span>
+                {% if c.description %}
+                <br/><small class="text-muted text-truncate d-inline-block" style="max-width: 280px;">{{ c.description }}</small>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge {{ c.severity_badge_class() }}">{{ c.severity|upper }}</span>
+              </td>
+              <td>
+                <span class="badge {{ c.status_badge_class() }}">{{ c.status|upper }}</span>
+              </td>
+              <td class="text-light small">
+                <i class="bi bi-person me-1 text-muted"></i>{{ c.assigned_to or "Unassigned" }}
+              </td>
+              <td>
+                <span class="badge bg-secondary">{{ c.evidence_items.count() }} items</span>
+              </td>
+              <td class="text-muted small">
+                {{ c.created_at.strftime('%Y-%m-%d') }}
+              </td>
+              <td class="text-end">
+                <a href="{{ url_for('investigation.case_detail', case_id=c.case_id) }}" class="btn btn-sm btn-outline-warning">
+                  <i class="bi bi-eye me-1"></i>Open Case
+                </a>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="8" class="text-center text-muted py-4">
+                No cases found. Click "New Investigation Case" above to initialize your first inquiry.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- New Case Modal -->
+<div class="modal fade" id="newCaseModal" tabindex="-1" aria-labelledby="newCaseModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content bg-dark border-secondary text-light">
+      <form action="{{ url_for('investigation.create_case') }}" method="POST">
+        <div class="modal-header border-secondary">
+          <h5 class="modal-title fw-bold" id="newCaseModalLabel">
+            <i class="bi bi-briefcase text-primary me-2"></i>Create New Investigation Case
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label text-muted small fw-semibold">CASE IDENTIFIER (Unique)</label>
+            <input type="text" name="case_id" class="form-control bg-secondary text-light border-0 font-mono"
+                   placeholder="e.g. CASE-2026-INS-009" required />
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small fw-semibold">CASE TITLE</label>
+            <input type="text" name="title" class="form-control bg-secondary text-light border-0"
+                   placeholder="e.g. Suspected Intellectual Property Exfiltration via Telegram" required />
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small fw-semibold">DESCRIPTION & SCOPE</label>
+            <textarea name="description" rows="3" class="form-control bg-secondary text-light border-0"
+                      placeholder="Outline investigation objectives, suspected employee, and relevant platforms..."></textarea>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <label class="form-label text-muted small fw-semibold">SEVERITY LEVEL</label>
+              <select name="severity" class="form-select bg-secondary text-light border-0">
+                <option value="low">Low</option>
+                <option value="medium" selected>Medium</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label text-muted small fw-semibold">ASSIGNED EXAMINER</label>
+              <input type="text" name="assigned_to" class="form-control bg-secondary text-light border-0"
+                     value="Lead Investigator" />
+            </div>
+          </div>
+          <div class="alert alert-dark border-secondary text-muted small mb-0">
+            <i class="bi bi-shield-lock-fill text-warning me-1"></i>
+            Case creation triggers an immutable <code>case_created</code> event recorded in the cryptographic ledger.
+          </div>
+        </div>
+        <div class="modal-footer border-secondary">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Initialize Case</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

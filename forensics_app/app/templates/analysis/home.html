@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block page_icon %}<i class="bi bi-search me-2 text-warning"></i>{% endblock %}
+
+{% block content %}
+<div class="alert alert-secondary border-warning mb-4">
+  <i class="bi bi-info-circle-fill me-2 text-warning"></i>
+  <strong>Forensic Analysis Module</strong> — Advanced analysis tools will be implemented in Phase 2+.
+  Currently displays evidence overview and investigation index.
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="fc-panel">
+      <div class="fc-panel-header">
+        <h6 class="mb-0 text-light fw-semibold">
+          <i class="bi bi-folder2 me-2 text-warning"></i>Evidence Under Investigation
+          <span class="badge bg-secondary ms-1">{{ evidence_items | length }}</span>
+        </h6>
+      </div>
+      <div class="fc-panel-body p-0">
+        <div class="table-responsive">
+          <table class="table fc-table mb-0">
+            <thead><tr><th>ID</th><th>File</th><th>Platform</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for ev in evidence_items %}
+              <tr>
+                <td><a href="{{ url_for('evidence.detail', evidence_id=ev.evidence_id) }}" class="text-warning font-mono small">{{ ev.evidence_id }}</a></td>
+                <td class="text-light small">{{ (ev.original_filename or ev.filename) | truncate(28) }}</td>
+                <td class="text-muted small">{{ ev.source_platform or '—' }}</td>
+                <td><span class="fc-badge fc-badge-{{ ev.status }}">{{ ev.status | replace('_',' ') | title }}</span></td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-3">No evidence items.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="fc-panel">
+      <div class="fc-panel-header">
+        <h6 class="mb-0 text-light fw-semibold">
+          <i class="bi bi-journals me-2 text-warning"></i>Investigation Cases
+        </h6>
+      </div>
+      <div class="fc-panel-body p-0">
+        <div class="table-responsive">
+          <table class="table fc-table mb-0">
+            <thead><tr><th>Case ID</th><th>Title</th><th>Severity</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for inv in investigations %}
+              <tr>
+                <td class="font-mono text-warning small">{{ inv.case_id }}</td>
+                <td class="text-light small">{{ inv.title }}</td>
+                <td><span class="fc-badge fc-badge-{{ inv.severity }}">{{ inv.severity | title }}</span></td>
+                <td><span class="fc-badge fc-badge-{{ inv.status }}">{{ inv.status | title }}</span></td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-3">No investigations.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

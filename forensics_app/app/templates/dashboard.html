@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+
+{% block page_icon %}<i class="bi bi-grid-1x2-fill me-2 text-warning"></i>{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="mt-1">
+  <ol class="breadcrumb breadcrumb-sm mb-0">
+    <li class="breadcrumb-item active text-warning">Dashboard</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block page_actions %}
+<a href="{{ url_for('evidence.upload') }}" class="btn btn-warning btn-sm fw-semibold">
+  <i class="bi bi-cloud-upload me-1"></i>Upload Evidence
+</a>
+{% endblock %}
+
+{% block content %}
+
+<!-- ===== PROTOTYPE NOTICE ===== -->
+<div class="alert alert-secondary border-warning mb-4" role="alert">
+  <i class="bi bi-info-circle-fill me-2 text-warning"></i>
+  <strong>Research Prototype — Phase 1:</strong>
+  This dashboard displays synthetic test data for demonstration purposes only.
+  Blockchain-based chain-of-custody verification is planned for a future phase and is <strong>not yet implemented</strong>.
+</div>
+
+<!-- ===== SUMMARY CARDS ROW ===== -->
+<div class="row g-3 mb-4">
+
+  <!-- Total Evidence -->
+  <div class="col-sm-6 col-xl-3">
+    <div class="fc-stat-card fc-stat-blue">
+      <div class="fc-stat-icon"><i class="bi bi-folder2-open"></i></div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value">{{ stats.total_evidence }}</div>
+        <div class="fc-stat-label">Total Evidence Items</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Verified -->
+  <div class="col-sm-6 col-xl-3">
+    <div class="fc-stat-card fc-stat-green">
+      <div class="fc-stat-icon"><i class="bi bi-shield-check"></i></div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value">{{ stats.verified_evidence }}</div>
+        <div class="fc-stat-label">Verified Evidence</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Investigations -->
+  <div class="col-sm-6 col-xl-3">
+    <div class="fc-stat-card fc-stat-yellow">
+      <div class="fc-stat-icon"><i class="bi bi-person-exclamation"></i></div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value">{{ stats.active_investigations }}</div>
+        <div class="fc-stat-label">Active Investigations</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Critical Cases -->
+  <div class="col-sm-6 col-xl-3">
+    <div class="fc-stat-card fc-stat-red">
+      <div class="fc-stat-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value">{{ stats.critical_cases }}</div>
+        <div class="fc-stat-label">Critical Severity Cases</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ===== SECONDARY STATS ROW ===== -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-4">
+    <div class="fc-mini-stat">
+      <i class="bi bi-hourglass-split text-warning me-2"></i>
+      <span class="text-light fw-semibold">{{ stats.pending_evidence }}</span>
+      <span class="text-muted ms-1">Pending</span>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="fc-mini-stat">
+      <i class="bi bi-search text-info me-2"></i>
+      <span class="text-light fw-semibold">{{ stats.under_analysis }}</span>
+      <span class="text-muted ms-1">Under Analysis</span>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="fc-mini-stat">
+      <i class="bi bi-link-45deg text-primary me-2"></i>
+      <span class="text-light fw-semibold">{{ stats.total_custody_events }}</span>
+      <span class="text-muted ms-1">Custody Events</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MAIN PANELS ROW ===== -->
+<div class="row g-4">
+
+  <!-- Left: Recent Evidence Table -->
+  <div class="col-lg-7">
+    <div class="fc-panel h-100">
+      <div class="fc-panel-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-semibold text-light">
+          <i class="bi bi-folder2 me-2 text-warning"></i>Recent Evidence
+        </h6>
+        <a href="{{ url_for('evidence.list_evidence') }}" class="btn btn-outline-secondary btn-xs">
+          View All <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+      </div>
+      <div class="fc-panel-body p-0">
+        {% if recent_evidence %}
+        <div class="table-responsive">
+          <table class="table fc-table mb-0">
+            <thead>
+              <tr>
+                <th>Evidence ID</th>
+                <th>Filename</th>
+                <th>Platform</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ev in recent_evidence %}
+              <tr>
+                <td>
+                  <a href="{{ url_for('evidence.detail', evidence_id=ev.evidence_id) }}"
+                     class="text-warning font-mono small fw-semibold">{{ ev.evidence_id }}</a>
+                </td>
+                <td>
+                  <div class="d-flex align-items-center gap-1">
+                    <i class="bi bi-file-earmark text-muted small"></i>
+                    <span class="text-light small text-truncate" style="max-width:160px;" title="{{ ev.filename }}">
+                      {{ ev.original_filename or ev.filename }}
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  <span class="text-muted small">{{ ev.source_platform or '—' }}</span>
+                </td>
+                <td>
+                  <span class="fc-badge fc-badge-{{ ev.status }}">{{ ev.status | replace('_', ' ') | title }}</span>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5 text-muted">
+          <i class="bi bi-folder2-open fs-2 mb-2 d-block"></i>
+          No evidence items yet. <a href="{{ url_for('evidence.upload') }}" class="text-warning">Upload evidence</a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Activity Timeline -->
+  <div class="col-lg-5">
+    <div class="fc-panel h-100">
+      <div class="fc-panel-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-semibold text-light">
+          <i class="bi bi-clock-history me-2 text-warning"></i>Recent Activity
+        </h6>
+        <a href="{{ url_for('main.timeline') }}" class="btn btn-outline-secondary btn-xs">
+          Full Timeline <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+      </div>
+      <div class="fc-panel-body">
+        {% if recent_custody %}
+        <div class="fc-timeline">
+          {% for event in recent_custody %}
+          <div class="fc-timeline-item">
+            <div class="fc-timeline-dot fc-dot-{{ event.action }}">
+              <i class="bi {{ event.action_icon() }} small"></i>
+            </div>
+            <div class="fc-timeline-content">
+              <div class="d-flex justify-content-between">
+                <span class="text-light small fw-semibold">
+                  {{ event.action | title }} &mdash;
+                  <span class="text-warning font-mono">{{ event.evidence_id }}</span>
+                </span>
+              </div>
+              <div class="text-muted" style="font-size:0.72rem;">
+                {{ event.performed_by }}
+              </div>
+              <div class="text-muted" style="font-size:0.68rem;">
+                {{ event.event_timestamp.strftime('%Y-%m-%d %H:%M UTC') }}
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-4 text-muted">
+          <i class="bi bi-clock-history fs-2 mb-2 d-block"></i>
+          No activity recorded yet.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ===== ACTIVE INVESTIGATIONS ===== -->
+<div class="row g-4 mt-1">
+  <div class="col-12">
+    <div class="fc-panel">
+      <div class="fc-panel-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-semibold text-light">
+          <i class="bi bi-person-exclamation me-2 text-warning"></i>Active Investigations
+        </h6>
+        <a href="{{ url_for('analysis.insider_threat') }}" class="btn btn-outline-secondary btn-xs">
+          Full View <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+      </div>
+      <div class="fc-panel-body p-0">
+        {% if active_cases %}
+        <div class="table-responsive">
+          <table class="table fc-table mb-0">
+            <thead>
+              <tr>
+                <th>Case ID</th>
+                <th>Title</th>
+                <th>Severity</th>
+                <th>Assigned To</th>
+                <th>Status</th>
+                <th>Created</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for inv in active_cases %}
+              <tr>
+                <td class="font-mono text-warning small">{{ inv.case_id }}</td>
+                <td class="text-light small">{{ inv.title }}</td>
+                <td>
+                  <span class="fc-badge fc-badge-{{ inv.severity }}">
+                    {{ inv.severity | title }}
+                  </span>
+                </td>
+                <td class="text-muted small">{{ inv.assigned_to or '—' }}</td>
+                <td>
+                  <span class="fc-badge fc-badge-{{ inv.status }}">{{ inv.status | title }}</span>
+                </td>
+                <td class="text-muted small">{{ inv.created_at.strftime('%Y-%m-%d') }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center py-4 text-muted">No active investigations.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block page_icon %}<i class="bi bi-file-earmark-bar-graph me-2 text-warning"></i>{% endblock %}
+
+{% block page_actions %}
+<div class="btn-group">
+  <a href="{{ url_for('reports.export_full_audit_json') }}" class="btn btn-outline-warning btn-sm">
+    <i class="bi bi-filetype-json me-1"></i>Full Audit Log (JSON)
+  </a>
+  <a href="{{ url_for('reports.export_full_audit_csv') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-filetype-csv me-1"></i>Full Audit Log (CSV)
+  </a>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-4 col-lg-2">
+    <div class="fc-stat-card fc-stat-blue">
+      <div class="fc-stat-icon"><i class="bi bi-folder2"></i></div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value">{{ total_evidence }}</div>
+        <div class="fc-stat-label">Evidence Items</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-4 col-lg-2">
+    <div class="fc-stat-card fc-stat-green">
+      <div class="fc-stat-icon"><i class="bi bi-shield-check"></i></div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value">{{ verified }}</div>
+        <div class="fc-stat-label">Verified (PASS)</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-4 col-lg-2">
+    <div class="fc-stat-card fc-stat-red">
+      <div class="fc-stat-icon"><i class="bi bi-flag-fill"></i></div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value">{{ flagged }}</div>
+        <div class="fc-stat-label">Flagged (FAIL)</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-4 col-lg-2">
+    <div class="fc-stat-card fc-stat-yellow">
+      <div class="fc-stat-icon"><i class="bi bi-journals"></i></div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value">{{ total_events }}</div>
+        <div class="fc-stat-label">Custody Events</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-4 col-lg-2">
+    <div class="fc-stat-card fc-stat-blue">
+      <div class="fc-stat-icon"><i class="bi bi-person-exclamation"></i></div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value">{{ total_investigations }}</div>
+        <div class="fc-stat-label">Investigations</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Evidence Reports & Downloads Table -->
+<div class="fc-panel mb-4">
+  <div class="fc-panel-header d-flex justify-content-between align-items-center">
+    <h6 class="mb-0 text-light fw-semibold">
+      <i class="bi bi-file-earmark-pdf me-2 text-warning"></i>Forensic Evidence Integrity Reports &amp; Audit Logs
+    </h6>
+    <span class="badge bg-secondary font-mono">Phase 3 Reporting</span>
+  </div>
+  <div class="fc-panel-body p-0">
+    {% if evidence_items %}
+    <div class="table-responsive">
+      <table class="table fc-table mb-0">
+        <thead>
+          <tr>
+            <th>Evidence ID</th>
+            <th>Filename</th>
+            <th>Platform</th>
+            <th>Case</th>
+            <th>Integrity Status</th>
+            <th class="text-center">Forensic Report (PDF)</th>
+            <th class="text-center">Audit Trails</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in evidence_items %}
+          <tr>
+            <td>
+              <a href="{{ url_for('evidence.detail', evidence_id=ev.evidence_id) }}" class="text-warning font-mono small fw-semibold">
+                {{ ev.evidence_id }}
+              </a>
+            </td>
+            <td class="text-light small text-truncate" style="max-width:180px;">
+              {{ ev.original_filename or ev.filename }}
+            </td>
+            <td class="text-muted small">{{ ev.source_platform or '—' }}</td>
+            <td class="text-muted small font-mono">{{ ev.case_id }}</td>
+            <td>
+              {% if ev.status == 'verified' %}
+              <span class="badge bg-success font-mono"><i class="bi bi-check-circle-fill me-1"></i>PASS</span>
+              {% elif ev.status == 'flagged' %}
+              <span class="badge bg-danger font-mono"><i class="bi bi-x-circle-fill me-1"></i>FAIL</span>
+              {% else %}
+              <span class="badge bg-secondary font-mono">{{ ev.status | upper }}</span>
+              {% endif %}
+            </td>
+            <td class="text-center">
+              <a href="{{ url_for('evidence.download_pdf_report', evidence_id=ev.evidence_id) }}" class="btn btn-warning btn-xs fw-semibold">
+                <i class="bi bi-file-earmark-pdf-fill me-1"></i>Generate PDF
+              </a>
+            </td>
+            <td class="text-center">
+              <div class="btn-group btn-group-sm">
+                <a href="{{ url_for('evidence.export_evidence_audit_json', evidence_id=ev.evidence_id) }}" class="btn btn-outline-secondary btn-xs" title="Export JSON">
+                  JSON
+                </a>
+                <a href="{{ url_for('evidence.export_evidence_audit_csv', evidence_id=ev.evidence_id) }}" class="btn btn-outline-secondary btn-xs" title="Export CSV">
+                  CSV
+                </a>
+                <a href="{{ url_for('evidence.evidence_timeline', evidence_id=ev.evidence_id) }}" class="btn btn-outline-info btn-xs" title="Timeline">
+                  Timeline
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center py-4 text-muted">No evidence records available for reporting.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Evidence by Status -->
+  <div class="col-lg-6">
+    <div class="fc-panel h-100">
+      <div class="fc-panel-header">
+        <h6 class="mb-0 text-light fw-semibold">
+          <i class="bi bi-pie-chart me-2 text-warning"></i>Evidence by Status
+        </h6>
+      </div>
+      <div class="fc-panel-body">
+        {% for status, count in status_counts.items() %}
+        <div class="mb-3">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted small">{{ status | replace('_',' ') | title }}</span>
+            <span class="text-light small fw-semibold">{{ count }}</span>
+          </div>
+          <div class="progress fc-progress">
+            <div class="progress-bar fc-progress-{{ status }}" role="progressbar"
+                 style="width: {{ (count / [total_evidence, 1] | max * 100) | int }}%"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Evidence by Platform -->
+  <div class="col-lg-6">
+    <div class="fc-panel h-100">
+      <div class="fc-panel-header">
+        <h6 class="mb-0 text-light fw-semibold">
+          <i class="bi bi-bar-chart me-2 text-warning"></i>Evidence by Source Platform
+        </h6>
+      </div>
+      <div class="fc-panel-body">
+        {% for platform, count in platform_counts.items() %}
+        <div class="mb-3">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted small">{{ platform }}</span>
+            <span class="text-light small fw-semibold">{{ count }}</span>
+          </div>
+          <div class="progress fc-progress">
+            <div class="progress-bar bg-warning" role="progressbar"
+                 style="width: {{ (count / [total_evidence, 1] | max * 100) | int }}%"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

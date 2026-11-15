@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block page_icon %}<i class="bi bi-gear me-2 text-warning"></i>{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="fc-panel">
+      <div class="fc-panel-header">
+        <h6 class="mb-0 text-light fw-semibold">
+          <i class="bi bi-info-circle me-2 text-warning"></i>Application Configuration
+        </h6>
+      </div>
+      <div class="fc-panel-body">
+        <table class="table fc-detail-table mb-0">
+          <tbody>
+            <tr>
+              <td class="text-muted" style="width:220px;">Application Name</td>
+              <td class="text-light fw-semibold">{{ app_config.APP_NAME }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Version</td>
+              <td><span class="badge bg-warning text-dark">{{ app_config.APP_VERSION }}</span></td>
+            </tr>
+            <tr>
+              <td class="text-muted">Organization</td>
+              <td class="text-light">{{ app_config.ORGANIZATION }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Max Upload Size</td>
+              <td class="text-light">{{ app_config.MAX_CONTENT_LENGTH_MB }} MB</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Upload Folder</td>
+              <td class="font-mono text-muted small">{{ app_config.UPLOAD_FOLDER }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Database</td>
+              <td class="font-mono text-muted small">{{ app_config.DATABASE_URI }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Allowed File Types</td>
+              <td>
+                {% for ext in app_config.ALLOWED_EXTENSIONS %}
+                <span class="badge bg-secondary font-mono me-1 mb-1">.{{ ext }}</span>
+                {% endfor %}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Phase Status -->
+    <div class="fc-panel mt-4">
+      <div class="fc-panel-header">
+        <h6 class="mb-0 text-light fw-semibold">
+          <i class="bi bi-kanban me-2 text-warning"></i>Development Phase Status
+        </h6>
+      </div>
+      <div class="fc-panel-body">
+        <div class="fc-phase-item fc-phase-done">
+          <div class="fc-phase-badge">✓</div>
+          <div>
+            <div class="text-light fw-semibold">Phase 1 — Project Foundation</div>
+            <div class="text-muted small">Flask app, SQLite DB, dashboard, navigation, evidence upload, SHA-256 hashing, custody log structure.</div>
+          </div>
+        </div>
+        <div class="fc-phase-item fc-phase-done">
+          <div class="fc-phase-badge">✓</div>
+          <div>
+            <div class="text-light fw-semibold">Phase 2 — Cryptographic Chain-of-Custody</div>
+            <div class="text-muted small">Local SHA-256 hash-linked ledger, genesis block, tamper-evident verification engine, block inspection.</div>
+          </div>
+        </div>
+        <div class="fc-phase-item fc-phase-done">
+          <div class="fc-phase-badge">✓</div>
+          <div>
+            <div class="text-light fw-semibold">Phase 3 — Forensic Integrity &amp; Audit Reporting</div>
+            <div class="text-muted small">SHA-256 re-verification, original vs candidate comparison, custody timeline, JSON/CSV audit export, court-ready PDF reports.</div>
+          </div>
+        </div>
+        <div class="fc-phase-item fc-phase-done">
+          <div class="fc-phase-badge">✓</div>
+          <div>
+            <div class="text-light fw-semibold">Phase 4 — Advanced Forensic Investigation &amp; Insider Threat Detection</div>
+            <div class="text-muted small">Multi-source artifact extraction (WhatsApp, Telegram, EML, CSV), behavioral risk scoring (0-100), cross-platform correlation, case management, and investigation PDF reports.</div>
+          </div>
+        </div>
+        <div class="fc-phase-item fc-phase-done">
+          <div class="fc-phase-badge">✓</div>
+          <div>
+            <div class="text-light fw-semibold">Phase 5 — Advanced Forensic Intelligence &amp; Investigation Visualization</div>
+            <div class="text-muted small">Interactive relationship graph (Vis.js Network), data-exfiltration pathway reconstruction, behavioral analytics, multi-case correlation, and 16-section court-ready forensic reports.</div>
+          </div>
+        </div>
+        <div class="fc-phase-item fc-phase-pending">
+          <div class="fc-phase-badge">6</div>
+          <div>
+            <div class="text-light fw-semibold">Phase 6 — Distributed Multi-Party Ledger <span class="badge bg-secondary ms-1">Planned</span></div>
+            <div class="text-muted small">Hyperledger Fabric network integration, smart contracts, multi-organization consensus verification.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="fc-panel">
+      <div class="fc-panel-header">
+        <h6 class="mb-0 text-light fw-semibold">
+          <i class="bi bi-shield-exclamation me-2 text-warning"></i>Security Notice
+        </h6>
+      </div>
+      <div class="fc-panel-body">
+        <div class="text-muted small">
+          <ul class="ps-3">
+            <li class="mb-2">This is a <strong class="text-warning">research prototype</strong>. Do not use in production without proper security review.</li>
+            <li class="mb-2">Change the <code>SECRET_KEY</code> in <code>config.py</code> before any real deployment.</li>
+            <li class="mb-2">All test data is <strong class="text-warning">entirely synthetic</strong>. No real personal or corporate data is used.</li>
+            <li class="mb-2">Blockchain verification is <strong class="text-warning">not yet implemented</strong>. Chain-of-custody records are stored in SQLite only.</li>
+            <li>Uploaded files are stored safely and are <strong class="text-warning">never executed</strong>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

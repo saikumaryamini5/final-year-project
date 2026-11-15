@@ -1,0 +1,377 @@
+{% extends "base.html" %}
+
+{% block title %}Investigation Intelligence Dashboard | ForensicChain{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <!-- Breadcrumbs & Header -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-warning text-decoration-none">Home</a></li>
+          <li class="breadcrumb-item active text-light" aria-current="page">Investigation Intelligence</li>
+        </ol>
+      </nav>
+      <h2 class="text-light fw-bold mb-0">
+        <i class="bi bi-shield-shaded text-danger me-2"></i>Investigation Intelligence Dashboard
+      </h2>
+      <p class="text-muted small mb-0">
+        Advanced Forensic Analytics: Relationship Topology, Exfiltration Pathways, Multi-Case Correlation & Blockchain Custody
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('investigation.relationship_graph') }}" class="btn btn-outline-info btn-sm">
+        <i class="bi bi-diagram-3-fill me-1"></i>Relationship Graph
+      </a>
+      <a href="{{ url_for('investigation.exfiltration_analysis') }}" class="btn btn-outline-danger btn-sm">
+        <i class="bi bi-box-arrow-up-right me-1"></i>Exfiltration Pathways
+      </a>
+      <a href="{{ url_for('investigation.list_cases') }}" class="btn btn-primary btn-sm">
+        <i class="bi bi-briefcase-fill me-1"></i>Cases ({{ total_cases }})
+      </a>
+    </div>
+  </div>
+
+  <!-- Quick Navigation Bar -->
+  <div class="card fc-card bg-dark border-secondary mb-4">
+    <div class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <span class="text-muted small fw-bold"><i class="bi bi-compass me-1"></i>Quick Navigation:</span>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('investigation.list_cases') }}" class="btn btn-sm btn-outline-light">
+          <i class="bi bi-briefcase me-1"></i>Cases
+        </a>
+        <a href="{{ url_for('investigation.relationship_graph') }}" class="btn btn-sm btn-outline-info">
+          <i class="bi bi-diagram-3 me-1"></i>Relationship Graph
+        </a>
+        <a href="{{ url_for('investigation.timeline') }}" class="btn btn-sm btn-outline-warning">
+          <i class="bi bi-clock-history me-1"></i>Forensic Timeline
+        </a>
+        <a href="{{ url_for('investigation.exfiltration_analysis') }}" class="btn btn-sm btn-outline-danger">
+          <i class="bi bi-box-arrow-up-right me-1"></i>Exfiltration Analysis
+        </a>
+        <a href="{{ url_for('investigation.multi_case_correlation') }}" class="btn btn-sm btn-outline-primary">
+          <i class="bi bi-intersect me-1"></i>Multi-Case Correlation
+        </a>
+        <a href="{{ url_for('blockchain.ledger_dashboard') }}" class="btn btn-sm btn-outline-success">
+          <i class="bi bi-shield-check me-1"></i>Verify Ledger
+        </a>
+        <a href="{{ url_for('reports.reports_home') }}" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-file-earmark-bar-graph me-1"></i>Reports
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Dynamic Metric Cards Row -->
+  <div class="row g-3 mb-4">
+    <!-- Total & Active Cases -->
+    <div class="col-md-2">
+      <div class="card fc-card bg-dark border-secondary h-100">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="text-muted text-uppercase" style="font-size:0.75rem;">Total Cases</span>
+            <i class="bi bi-briefcase text-primary"></i>
+          </div>
+          <h3 class="text-light fw-bold mb-0">{{ total_cases }}</h3>
+          <small class="text-muted">{{ active_cases }} Active / {{ pending_cases }} Pending</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Total Analyzed Evidence -->
+    <div class="col-md-2">
+      <div class="card fc-card bg-dark border-secondary h-100">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="text-muted text-uppercase" style="font-size:0.75rem;">Evidence Total</span>
+            <i class="bi bi-folder text-info"></i>
+          </div>
+          <h3 class="text-light fw-bold mb-0">{{ total_evidence }}</h3>
+          <small class="text-muted">{{ under_analysis_evidence }} under analysis</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Verified Evidence -->
+    <div class="col-md-2">
+      <div class="card fc-card bg-dark border-secondary h-100">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="text-muted text-uppercase" style="font-size:0.75rem;">Verified Hashes</span>
+            <i class="bi bi-check-circle text-success"></i>
+          </div>
+          <h3 class="text-success fw-bold mb-0">{{ verified_evidence }}</h3>
+          <small class="text-muted">100% SHA-256 Intact</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Flagged Tamper / Missing Evidence -->
+    <div class="col-md-2">
+      <div class="card fc-card bg-dark border-secondary h-100">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="text-muted text-uppercase" style="font-size:0.75rem;">Flagged Status</span>
+            <i class="bi bi-flag-fill text-danger"></i>
+          </div>
+          <h3 class="text-danger fw-bold mb-0">{{ flagged_evidence }}</h3>
+          <small class="text-muted">Anomalies / Missing files</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Critical & High Threat Indicators -->
+    <div class="col-md-2">
+      <div class="card fc-card bg-dark border-secondary h-100">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="text-muted text-uppercase" style="font-size:0.75rem;">High / Critical</span>
+            <i class="bi bi-exclamation-triangle-fill text-warning"></i>
+          </div>
+          <h3 class="text-warning fw-bold mb-0">{{ critical_findings + high_findings }}</h3>
+          <small class="text-muted">of {{ total_findings }} total findings</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sealed Blockchain Ledger Blocks -->
+    <div class="col-md-2">
+      <div class="card fc-card bg-dark border-secondary h-100">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="text-muted text-uppercase" style="font-size:0.75rem;">Ledger Blocks</span>
+            <i class="bi bi-shield-check text-success"></i>
+          </div>
+          <h3 class="text-success fw-bold mb-0">{{ ledger_stats.total_blocks }}</h3>
+          <small class="text-muted">Hash-chained blocks</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Visual Analytics Row -->
+  <div class="row g-4 mb-4">
+    <!-- Risk Level Distribution -->
+    <div class="col-lg-4">
+      <div class="card fc-card bg-dark border-secondary h-100">
+        <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center">
+          <span class="text-light fw-semibold"><i class="bi bi-pie-chart-fill text-danger me-2"></i>Risk Tier Distribution</span>
+          <span class="badge bg-secondary">{{ total_findings }} Findings</span>
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <div class="d-flex justify-content-between text-muted small mb-1">
+              <span><i class="bi bi-circle-fill text-danger me-1"></i>Critical Risk</span>
+              <span class="fw-bold text-light">{{ risk_distribution.CRITICAL }}</span>
+            </div>
+            <div class="progress bg-secondary" style="height: 8px;">
+              <div class="progress-bar bg-danger" style="width: {{ (risk_distribution.CRITICAL / (total_findings or 1) * 100)|round }}%;"></div>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="d-flex justify-content-between text-muted small mb-1">
+              <span><i class="bi bi-circle-fill text-warning me-1"></i>High Risk</span>
+              <span class="fw-bold text-light">{{ risk_distribution.HIGH }}</span>
+            </div>
+            <div class="progress bg-secondary" style="height: 8px;">
+              <div class="progress-bar bg-warning" style="width: {{ (risk_distribution.HIGH / (total_findings or 1) * 100)|round }}%;"></div>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="d-flex justify-content-between text-muted small mb-1">
+              <span><i class="bi bi-circle-fill text-info me-1"></i>Medium Risk</span>
+              <span class="fw-bold text-light">{{ risk_distribution.MEDIUM }}</span>
+            </div>
+            <div class="progress bg-secondary" style="height: 8px;">
+              <div class="progress-bar bg-info" style="width: {{ (risk_distribution.MEDIUM / (total_findings or 1) * 100)|round }}%;"></div>
+            </div>
+          </div>
+
+          <div class="mb-2">
+            <div class="d-flex justify-content-between text-muted small mb-1">
+              <span><i class="bi bi-circle-fill text-success me-1"></i>Low Risk</span>
+              <span class="fw-bold text-light">{{ risk_distribution.LOW }}</span>
+            </div>
+            <div class="progress bg-secondary" style="height: 8px;">
+              <div class="progress-bar bg-success" style="width: {{ (risk_distribution.LOW / (total_findings or 1) * 100)|round }}%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Evidence File Types -->
+    <div class="col-lg-4">
+      <div class="card fc-card bg-dark border-secondary h-100">
+        <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center">
+          <span class="text-light fw-semibold"><i class="bi bi-file-earmark-code text-info me-2"></i>Evidence Distribution by Type</span>
+          <span class="badge bg-secondary">{{ type_counts|length }} Formats</span>
+        </div>
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-dark table-hover table-sm mb-0">
+              <thead>
+                <tr class="text-muted small">
+                  <th>Extension</th>
+                  <th>Count</th>
+                  <th>Distribution</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for ftype, count in type_counts.items() %}
+                <tr>
+                  <td><span class="badge bg-secondary font-mono">.{{ ftype|lower }}</span></td>
+                  <td>{{ count }} file(s)</td>
+                  <td>
+                    <div class="progress bg-secondary" style="height: 6px;">
+                      <div class="progress-bar bg-info" style="width: {{ (count / (total_evidence or 1) * 100)|round }}%;"></div>
+                    </div>
+                  </td>
+                </tr>
+                {% else %}
+                <tr>
+                  <td colspan="3" class="text-muted small text-center py-2">No evidence uploaded.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Platform Sources -->
+    <div class="col-lg-4">
+      <div class="card fc-card bg-dark border-secondary h-100">
+        <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center">
+          <span class="text-light fw-semibold"><i class="bi bi-chat-dots-fill text-warning me-2"></i>Platform Evidence Sources</span>
+          <span class="badge bg-secondary">{{ platform_counts|length }} Sources</span>
+        </div>
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-dark table-hover table-sm mb-0">
+              <thead>
+                <tr class="text-muted small">
+                  <th>Platform</th>
+                  <th>Files</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for plat, count in platform_counts.items() %}
+                <tr>
+                  <td class="text-light small fw-semibold"><i class="bi bi-terminal text-warning me-1"></i>{{ plat }}</td>
+                  <td>{{ count }}</td>
+                  <td>
+                    <a href="{{ url_for('investigation.timeline', platform=plat) }}" class="btn btn-sm btn-outline-info py-0 px-2">
+                      Timeline
+                    </a>
+                  </td>
+                </tr>
+                {% else %}
+                <tr>
+                  <td colspan="3" class="text-muted small text-center py-2">No platform records.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Tables: Active Cases & Key Findings -->
+  <div class="row g-4">
+    <!-- Active Cases -->
+    <div class="col-lg-6">
+      <div class="card fc-card bg-dark border-secondary">
+        <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center">
+          <span class="text-light fw-semibold"><i class="bi bi-briefcase text-primary me-2"></i>Investigation Cases</span>
+          <a href="{{ url_for('investigation.list_cases') }}" class="btn btn-outline-light btn-sm py-0 px-2">Manage All</a>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-dark table-hover table-sm mb-0 align-middle">
+              <thead>
+                <tr class="text-muted small">
+                  <th>Case ID</th>
+                  <th>Title</th>
+                  <th>Severity</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for c in cases[:5] %}
+                <tr>
+                  <td><span class="font-mono text-warning fw-bold">{{ c.case_id }}</span></td>
+                  <td class="text-truncate" style="max-width: 170px;">{{ c.title }}</td>
+                  <td><span class="badge {{ c.severity_badge_class() }}">{{ c.severity|upper }}</span></td>
+                  <td><span class="badge {{ c.status_badge_class() }}">{{ c.status|upper }}</span></td>
+                  <td>
+                    <a href="{{ url_for('investigation.case_detail', case_id=c.case_id) }}" class="btn btn-sm btn-outline-warning py-0 px-2">
+                      Open
+                    </a>
+                  </td>
+                </tr>
+                {% else %}
+                <tr>
+                  <td colspan="5" class="text-center text-muted py-3">No cases found.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Findings -->
+    <div class="col-lg-6">
+      <div class="card fc-card bg-dark border-secondary">
+        <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center">
+          <span class="text-light fw-semibold"><i class="bi bi-exclamation-triangle text-danger me-2"></i>Recent Forensic Findings</span>
+          <span class="badge bg-secondary">{{ all_findings|length }} Shown</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-dark table-hover table-sm mb-0 align-middle">
+              <thead>
+                <tr class="text-muted small">
+                  <th>Risk</th>
+                  <th>Finding Title</th>
+                  <th>Case</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for f in all_findings[:5] %}
+                <tr>
+                  <td><span class="badge {{ f.risk_badge_class() }}">{{ f.risk_level }}</span></td>
+                  <td class="text-truncate" style="max-width: 200px;">
+                    <span class="text-light fw-semibold small">{{ f.title }}</span>
+                    <br/><small class="text-muted">{{ f.category|replace('_', ' ')|title }}</small>
+                  </td>
+                  <td class="font-mono text-warning small">{{ f.case_id }}</td>
+                  <td class="text-muted small">{{ f.created_at.strftime('%Y-%m-%d') }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                  <td colspan="4" class="text-center text-muted py-3">No findings logged.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

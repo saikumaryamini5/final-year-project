@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block page_icon %}<i class="bi bi-folder2-open me-2 text-warning"></i>{% endblock %}
+
+{% block page_actions %}
+<a href="{{ url_for('evidence.upload') }}" class="btn btn-warning btn-sm fw-semibold">
+  <i class="bi bi-cloud-upload me-1"></i>Upload New Evidence
+</a>
+{% endblock %}
+
+{% block content %}
+
+<!-- Filter Bar -->
+<div class="fc-panel mb-4">
+  <div class="fc-panel-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label text-muted small">Filter by Status</label>
+        <select name="status" class="form-select form-select-sm fc-select">
+          <option value="">All Statuses</option>
+          {% for s in ['pending','verified','under_analysis','archived','flagged'] %}
+          <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>
+            {{ s | replace('_', ' ') | title }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label text-muted small">Filter by Case ID</label>
+        <select name="case_id" class="form-select form-select-sm fc-select">
+          <option value="">All Cases</option>
+          {% for cid in case_ids %}
+          <option value="{{ cid }}" {% if case_filter == cid %}selected{% endif %}>{{ cid }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <button type="submit" class="btn btn-secondary btn-sm me-2">
+          <i class="bi bi-funnel me-1"></i>Apply Filter
+        </button>
+        <a href="{{ url_for('evidence.list_evidence') }}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-x-circle me-1"></i>Clear
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Evidence Table -->
+<div class="fc-panel">
+  <div class="fc-panel-header d-flex justify-content-between align-items-center">
+    <h6 class="mb-0 text-light fw-semibold">
+      <i class="bi bi-table me-2 text-warning"></i>
+      Evidence Inventory
+      <span class="badge bg-secondary ms-2">{{ evidence_list.total }} items</span>
+    </h6>
+  </div>
+  <div class="fc-panel-body p-0">
+    {% if evidence_list.items %}
+    <div class="table-responsive">
+      <table class="table fc-table mb-0">
+        <thead>
+          <tr>
+            <th>Evidence ID</th>
+            <th>Filename</th>
+            <th>Type</th>
+            <th>Size</th>
+            <th>Platform</th>
+            <th>Case ID</th>
+            <th>Status</th>
+            <th>Uploaded By</th>
+            <th>Timestamp</th>
+            <th class="text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in evidence_list.items %}
+          <tr>
+            <td>
+              <a href="{{ url_for('evidence.detail', evidence_id=ev.evidence_id) }}"
+                 class="text-warning font-mono small fw-semibold">{{ ev.evidence_id }}</a>
+            </td>
+            <td>
+              <div class="d-flex align-items-center gap-1">
+                <i class="bi bi-file-earmark-{{ ev.file_type }} text-muted small"></i>
+                <span class="text-light small" title="{{ ev.filename }}">
+                  {{ (ev.original_filename or ev.filename) | truncate(30) }}
+                </span>
+              </div>
+            </td>
+            <td><span class="font-mono text-muted small">.{{ ev.file_type }}</span></td>
+            <td class="text-muted small">{{ ev.file_size_human() }}</td>
+            <td class="text-muted small">{{ ev.source_platform or '—' }}</td>
+            <td class="font-mono text-muted small">{{ ev.case_id }}</td>
+            <td><span class="fc-badge fc-badge-{{ ev.status }}">{{ ev.status | replace('_',' ') | title }}</span></td>
+            <td class="text-muted small">{{ ev.uploaded_by }}</td>
+            <td class="text-muted small">{{ ev.upload_timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td class="text-center">
+              <a href="{{ url_for('evidence.detail', evidence_id=ev.evidence_id) }}"
+                 class="btn btn-outline-info btn-xs" title="View Detail">
+                <i class="bi bi-eye"></i>
+              </a>
+              <a href="{{ url_for('custody.custody_for_evidence', evidence_id=ev.evidence_id) }}"
+                 class="btn btn-outline-secondary btn-xs" title="View Custody Chain">
+                <i class="bi bi-link-45deg"></i>
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if evidence_list.pages > 1 %}
+    <div class="fc-panel-footer d-flex justify-content-between align-items-center px-3 py-2">
+      <small class="text-muted">
+        Showing {{ evidence_list.per_page * (evidence_list.page - 1) + 1 }}–{{ [evidence_list.per_page * evidence_list.page, evidence_list.total] | min }}
+        of {{ evidence_list.total }}
+      </small>
+      <nav>
+        <ul class="pagination pagination-sm mb-0">
+          {% if evidence_list.has_prev %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ evidence_list.prev_num }}&status={{ status_filter }}&case_id={{ case_filter }}">
+              <i class="bi bi-chevron-left"></i>
+            </a>
+          </li>
+          {% endif %}
+          {% for p in evidence_list.iter_pages() %}
+            {% if p %}
+            <li class="page-item {% if p == evidence_list.page %}active{% endif %}">
+              <a class="page-link" href="?page={{ p }}&status={{ status_filter }}&case_id={{ case_filter }}">{{ p }}</a>
+            </li>
+            {% else %}
+            <li class="page-item disabled"><span class="page-link">…</span></li>
+            {% endif %}
+          {% endfor %}
+          {% if evidence_list.has_next %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ evidence_list.next_num }}&status={{ status_filter }}&case_id={{ case_filter }}">
+              <i class="bi bi-chevron-right"></i>
+            </a>
+          </li>
+          {% endif %}
+        </ul>
+      </nav>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="text-center py-5 text-muted">
+      <i class="bi bi-folder2-open fs-2 mb-3 d-block"></i>
+      <p>No evidence items found matching your filters.</p>
+      <a href="{{ url_for('evidence.upload') }}" class="btn btn-warning btn-sm">Upload Evidence</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

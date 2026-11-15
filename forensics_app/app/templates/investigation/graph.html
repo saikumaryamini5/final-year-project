@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+
+{% block title %}Forensic Relationship Graph | ForensicChain{% endblock %}
+
+{% block extra_css %}
+<!-- Vis.js Network CSS -->
+<link rel="stylesheet" href="https://unpkg.com/vis-network@9.1.9/dist/dist/vis-network.min.css" />
+<style>
+  #network-container {
+    height: 650px;
+    background-color: #0b1120;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    position: relative;
+  }
+  .graph-legend-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    margin: 2px;
+    background-color: #1e293b;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+  }
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  #nodeDetailsDrawer {
+    position: absolute;
+    right: 15px;
+    top: 15px;
+    width: 320px;
+    max-height: 90%;
+    overflow-y: auto;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid #38bdf8;
+    border-radius: 8px;
+    z-index: 10;
+    padding: 15px;
+    display: none;
+    backdrop-filter: blur(6px);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <!-- Breadcrumbs & Header -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-warning text-decoration-none">Home</a></li>
+          <li class="breadcrumb-item"><a href="{{ url_for('investigation.dashboard') }}" class="text-warning text-decoration-none">Investigation</a></li>
+          <li class="breadcrumb-item active text-light" aria-current="page">Relationship Graph</li>
+        </ol>
+      </nav>
+      <h2 class="text-light fw-bold mb-0">
+        <i class="bi bi-diagram-3-fill text-info me-2"></i>Interactive Forensic Relationship Graph
+      </h2>
+      <p class="text-muted small mb-0">
+        Entity Linkage across Employees, Social Messaging, Files, URLs, Cases, and Blockchain Ledger Blocks
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-outline-warning btn-sm" id="snapshotLedgerBtn">
+        <i class="bi bi-shield-lock-fill me-1"></i>Seal Snapshot in Ledger
+      </button>
+      <button class="btn btn-outline-light btn-sm" id="fitGraphBtn">
+        <i class="bi bi-arrows-fullscreen me-1"></i>Fit View
+      </button>
+    </div>
+  </div>
+
+  <!-- Filter & Controls Toolbar -->
+  <div class="card fc-card bg-dark border-secondary mb-3">
+    <div class="card-body py-2">
+      <div class="row g-2 align-items-center">
+        <!-- Case Selector -->
+        <div class="col-md-3">
+          <label class="form-label text-muted small fw-semibold mb-0 me-1">Scope Case:</label>
+          <select id="caseSelector" class="form-select form-select-sm bg-secondary text-light border-0">
+            {% for c in cases %}
+            <option value="{{ c.case_id }}" {% if selected_case == c.case_id %}selected{% endif %}>
+              {{ c.case_id }} - {{ c.title[:24] }}…
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Entity Type Filter -->
+        <div class="col-md-3">
+          <label class="form-label text-muted small fw-semibold mb-0 me-1">Entity Type:</label>
+          <select id="entityFilter" class="form-select form-select-sm bg-secondary text-light border-0">
+            <option value="">All Entity Types</option>
+            <option value="employee">Employees & Accounts</option>
+            <option value="external_contact">External Contacts</option>
+            <option value="file">Files & Staged Assets</option>
+            <option value="url">URLs & Cloud Services</option>
+            <option value="platform">Messaging Platforms</option>
+            <option value="block">Blockchain Blocks</option>
+          </select>
+        </div>
+
+        <!-- Risk Level Filter -->
+        <div class="col-md-3">
+          <label class="form-label text-muted small fw-semibold mb-0 me-1">Risk Filter:</label>
+          <select id="riskFilter" class="form-select form-select-sm bg-secondary text-light border-0">
+            <option value="">All Risk Tiers</option>
+            <option value="CRITICAL">Critical Risk Only</option>
+            <option value="HIGH,CRITICAL">High & Critical</option>
+            <option value="MEDIUM,HIGH,CRITICAL">Medium, High & Critical</option>
+          </select>
+        </div>
+
+        <!-- Physics Toggle -->
+        <div class="col-md-3 text-end">
+          <div class="form-check form-switch d-inline-block text-muted small me-2">
+            <input class="form-check-input" type="checkbox" id="physicsToggle" checked />
+            <label class="form-check-label text-light" for="physicsToggle">Physics Stabilization</label>
+          </div>
+          <button class="btn btn-sm btn-primary" id="refreshGraphBtn">
+            <i class="bi bi-arrow-repeat me-1"></i>Update
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Graph Canvas Container -->
+  <div id="network-container">
+    <div id="network" style="width: 100%; height: 100%;"></div>
+
+    <!-- Node Click Details Drawer -->
+    <div id="nodeDetailsDrawer">
+      <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom border-secondary">
+        <h6 class="text-light fw-bold mb-0" id="drawerTitle">Entity Details</h6>
+        <button type="button" class="btn-close btn-close-white btn-sm" id="closeDrawerBtn"></button>
+      </div>
+      <div id="drawerContent" class="small text-muted">
+        Select a node or relationship edge to inspect evidentiary provenance.
+      </div>
+    </div>
+  </div>
+
+  <!-- Legend Card -->
+  <div class="card fc-card bg-dark border-secondary mt-3">
+    <div class="card-body py-2 d-flex flex-wrap align-items-center gap-1">
+      <span class="text-muted small fw-bold me-2"><i class="bi bi-palette me-1"></i>Legend:</span>
+      <span class="graph-legend-badge"><span class="legend-dot" style="background:#6366f1;"></span> Case (Diamond)</span>
+      <span class="graph-legend-badge"><span class="legend-dot" style="background:#3b82f6;"></span> Employee Account</span>
+      <span class="graph-legend-badge"><span class="legend-dot" style="background:#f97316;"></span> External Recipient</span>
+      <span class="graph-legend-badge"><span class="legend-dot" style="background:#ef4444;"></span> Sensitive File (Triangle)</span>
+      <span class="graph-legend-badge"><span class="legend-dot" style="background:#eab308;"></span> Attachment File</span>
+      <span class="graph-legend-badge"><span class="legend-dot" style="background:#ec4899;"></span> URL / Exfiltration Link</span>
+      <span class="graph-legend-badge"><span class="legend-dot" style="background:#14b8a6;"></span> Platform (Box)</span>
+      <span class="graph-legend-badge"><span class="legend-dot" style="background:#059669;"></span> Blockchain Block</span>
+      <span class="text-muted small ms-auto"><i class="bi bi-info-circle me-1"></i>Click any node or relationship to inspect evidence provenance.</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- Vis.js Network Script -->
+<script src="https://unpkg.com/vis-network@9.1.9/dist/dist/vis-network.min.js"></script>
+<script>
+  let network = null;
+  let allNodes = [];
+  let allEdges = [];
+
+  function loadGraphData(recordCustody = 0) {
+    const caseId = document.getElementById('caseSelector').value;
+    const entityType = document.getElementById('entityFilter').value;
+    const riskLevel = document.getElementById('riskFilter').value;
+
+    let url = `{{ url_for('investigation.api_graph_data') }}?case_id=${encodeURIComponent(caseId)}&entity_type=${encodeURIComponent(entityType)}&risk_level=${encodeURIComponent(riskLevel)}`;
+    if (recordCustody) url += '&record_custody=1';
+
+    fetch(url)
+      .then(res => res.json())
+      .then(data => {
+        const container = document.getElementById('network');
+        allNodes = data.nodes || [];
+        allEdges = data.edges || [];
+
+        const graphData = {
+          nodes: new vis.DataSet(allNodes),
+          edges: new vis.DataSet(allEdges)
+        };
+
+        const options = {
+          nodes: {
+            font: { color: '#f8fafc', face: 'Inter', size: 12 },
+            borderWidth: 2,
+            shadow: true
+          },
+          edges: {
+            smooth: { type: 'cubicBezier', forceDirection: 'none', roundness: 0.2 },
+            arrows: { to: { enabled: true, scaleFactor: 0.8 } }
+          },
+          physics: {
+            enabled: document.getElementById('physicsToggle').checked,
+            solver: 'forceAtlas2Based',
+            forceAtlas2Based: { gravitationalConstant: -35, centralGravity: 0.01, springLength: 100, damping: 0.4 }
+          },
+          interaction: { hover: true, tooltipDelay: 200 }
+        };
+
+        if (network) {
+          network.destroy();
+        }
+        network = new vis.Network(container, graphData, options);
+
+        // Click handler to open details drawer
+        network.on('click', function(params) {
+          if (params.nodes.length > 0) {
+            const nodeId = params.nodes[0];
+            const node = allNodes.find(n => n.id === nodeId);
+            if (node) showNodeDrawer(node);
+          } else if (params.edges.length > 0) {
+            const edgeId = params.edges[0];
+            const edge = allEdges.find(e => (e.from + '-' + e.to) === edgeId || e.id === edgeId);
+            if (edge) showEdgeDrawer(edge);
+          } else {
+            hideDrawer();
+          }
+        });
+
+        if (recordCustody) {
+          alert('Relationship graph snapshot successfully sealed into the cryptographic blockchain ledger.');
+        }
+      })
+      .catch(err => console.error('Error loading graph data:', err));
+  }
+
+  function showNodeDrawer(node) {
+    const drawer = document.getElementById('nodeDetailsDrawer');
+    document.getElementById('drawerTitle').innerText = node.label || 'Entity Details';
+    let html = `
+      <div class="mb-2"><span class="badge bg-primary">${(node.group || 'entity').toUpperCase()}</span> <span class="badge bg-secondary">${node.risk_level || 'LOW'}</span></div>
+      <p class="mb-1 text-light"><strong>ID:</strong> <code class="text-warning">${node.id}</code></p>
+      <p class="mb-1 text-light"><strong>Evidence ID:</strong> ${node.evidence_id || 'System / Corpus'}</p>
+      <p class="mb-2 text-light"><strong>Timestamp:</strong> ${node.timestamp || 'N/A'}</p>
+    `;
+    if (node.details && Object.keys(node.details).length > 0) {
+      html += `<div class="bg-black p-2 rounded border border-secondary mb-2"><h6 class="text-warning small mb-1">Metadata Attributes:</h6>`;
+      for (const [k, v] of Object.entries(node.details)) {
+        html += `<div class="text-light font-mono" style="font-size:0.75rem;"><strong>${k}:</strong> ${v}</div>`;
+      }
+      html += `</div>`;
+    }
+    if (node.evidence_id && node.evidence_id.startsWith('EVD')) {
+      html += `<a href="/evidence/${node.evidence_id}" class="btn btn-sm btn-outline-info w-100 mt-1" target="_blank"><i class="bi bi-box-arrow-up-right me-1"></i>Open Evidence File</a>`;
+    }
+    document.getElementById('drawerContent').innerHTML = html;
+    drawer.style.display = 'block';
+  }
+
+  function showEdgeDrawer(edge) {
+    const drawer = document.getElementById('nodeDetailsDrawer');
+    document.getElementById('drawerTitle').innerText = edge.label || 'Relationship Edge';
+    let html = `
+      <p class="mb-1 text-light"><strong>From:</strong> <code>${edge.from}</code></p>
+      <p class="mb-1 text-light"><strong>To:</strong> <code>${edge.to}</code></p>
+      <p class="mb-1 text-light"><strong>Confidence:</strong> <span class="badge bg-success">${edge.confidence || 'HIGH'}</span></p>
+      <p class="mb-2 text-light"><strong>Evidence ID:</strong> ${edge.evidence_id || 'Case Correlation'}</p>
+    `;
+    document.getElementById('drawerContent').innerHTML = html;
+    drawer.style.display = 'block';
+  }
+
+  function hideDrawer() {
+    document.getElementById('nodeDetailsDrawer').style.display = 'none';
+  }
+
+  document.getElementById('closeDrawerBtn').addEventListener('click', hideDrawer);
+  document.getElementById('refreshGraphBtn').addEventListener('click', () => loadGraphData(0));
+  document.getElementById('caseSelector').addEventListener('change', () => loadGraphData(0));
+  document.getElementById('entityFilter').addEventListener('change', () => loadGraphData(0));
+  document.getElementById('riskFilter').addEventListener('change', () => loadGraphData(0));
+  document.getElementById('snapshotLedgerBtn').addEventListener('click', () => loadGraphData(1));
+  document.getElementById('fitGraphBtn').addEventListener('click', () => { if (network) network.fit(); });
+  document.getElementById('physicsToggle').addEventListener('change', function() {
+    if (network) network.setOptions({ physics: { enabled: this.checked } });
+  });
+
+  // Initial load
+  document.addEventListener('DOMContentLoaded', () => loadGraphData(0));
+</script>
+{% endblock %}

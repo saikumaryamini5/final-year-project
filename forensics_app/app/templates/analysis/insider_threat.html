@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block page_icon %}<i class="bi bi-person-exclamation me-2 text-warning"></i>{% endblock %}
+
+{% block content %}
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-4">
+    <div class="fc-stat-card fc-stat-red">
+      <div class="fc-stat-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value">{{ critical_count }}</div>
+        <div class="fc-stat-label">Critical Cases</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="fc-stat-card fc-stat-yellow">
+      <div class="fc-stat-icon"><i class="bi bi-person-exclamation"></i></div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value">{{ active_count }}</div>
+        <div class="fc-stat-label">Active Investigations</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="fc-stat-card fc-stat-blue">
+      <div class="fc-stat-icon"><i class="bi bi-journals"></i></div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value">{{ investigations | length }}</div>
+        <div class="fc-stat-label">Total Cases</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Investigations Table -->
+<div class="fc-panel">
+  <div class="fc-panel-header">
+    <h6 class="mb-0 text-light fw-semibold">
+      <i class="bi bi-person-exclamation me-2 text-warning"></i>Insider Threat Investigations
+    </h6>
+  </div>
+  <div class="fc-panel-body p-0">
+    <div class="table-responsive">
+      <table class="table fc-table mb-0">
+        <thead>
+          <tr>
+            <th>Case ID</th>
+            <th>Title</th>
+            <th>Description</th>
+            <th>Severity</th>
+            <th>Status</th>
+            <th>Assigned To</th>
+            <th>Created</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in investigations %}
+          <tr>
+            <td class="font-mono text-warning small fw-bold">{{ inv.case_id }}</td>
+            <td class="text-light small fw-semibold">{{ inv.title }}</td>
+            <td class="text-muted small" style="max-width:280px;">
+              <span title="{{ inv.description }}">{{ (inv.description or '') | truncate(80) }}</span>
+            </td>
+            <td><span class="fc-badge fc-badge-{{ inv.severity }}">{{ inv.severity | title }}</span></td>
+            <td><span class="fc-badge fc-badge-{{ inv.status }}">{{ inv.status | title }}</span></td>
+            <td class="text-muted small">{{ inv.assigned_to or '—' }}</td>
+            <td class="text-muted small">{{ inv.created_at.strftime('%Y-%m-%d') }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No investigation cases found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

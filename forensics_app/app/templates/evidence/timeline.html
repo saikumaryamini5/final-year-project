@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block page_icon %}<i class="bi bi-clock-history me-2 text-warning"></i>{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="mt-1">
+  <ol class="breadcrumb breadcrumb-sm mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-warning">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('evidence.list_evidence') }}" class="text-warning">Evidence</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('evidence.detail', evidence_id=evidence.evidence_id) }}" class="text-warning">{{ evidence.evidence_id }}</a></li>
+    <li class="breadcrumb-item active text-muted">Forensic Custody Timeline</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block page_actions %}
+<a href="{{ url_for('evidence.detail', evidence_id=evidence.evidence_id) }}" class="btn btn-outline-secondary btn-sm">
+  <i class="bi bi-arrow-left me-1"></i>Back to Evidence
+</a>
+<a href="{{ url_for('evidence.download_pdf_report', evidence_id=evidence.evidence_id) }}" class="btn btn-warning btn-sm fw-semibold">
+  <i class="bi bi-file-earmark-pdf-fill me-1"></i>Export PDF Report
+</a>
+{% endblock %}
+
+{% block content %}
+
+<!-- Header card -->
+<div class="fc-panel mb-4">
+  <div class="fc-panel-body py-3">
+    <div class="row g-3 align-items-center">
+      <div class="col-auto">
+        <i class="bi bi-shield-lock-fill text-warning fs-1"></i>
+      </div>
+      <div class="col">
+        <div class="font-mono text-warning fw-bold fs-5">{{ evidence.evidence_id }}</div>
+        <div class="text-light small">{{ evidence.original_filename or evidence.filename }} &bull; Case: {{ evidence.case_id }}</div>
+        <div class="text-muted small">Recorded SHA-256: <code class="text-warning font-mono">{{ evidence.sha256_hash[:20] }}…</code></div>
+      </div>
+      <div class="col-auto d-flex gap-2">
+        <a href="{{ url_for('evidence.export_evidence_audit_json', evidence_id=evidence.evidence_id) }}" class="btn btn-outline-secondary btn-xs">
+          <i class="bi bi-filetype-json me-1"></i>JSON Audit
+        </a>
+        <a href="{{ url_for('evidence.export_evidence_audit_csv', evidence_id=evidence.evidence_id) }}" class="btn btn-outline-secondary btn-xs">
+          <i class="bi bi-filetype-csv me-1"></i>CSV Audit
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Interactive Visual Timeline -->
+  <div class="col-lg-8">
+    <div class="fc-panel">
+      <div class="fc-panel-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 text-light fw-semibold">
+          <i class="bi bi-diagram-3 me-2 text-warning"></i>Forensic Custody Event Trail
+          <span class="badge bg-secondary ms-2">{{ events | length }} custody events</span>
+        </h6>
+        <span class="badge bg-dark font-mono text-muted">Chronological Order</span>
+      </div>
+      <div class="fc-panel-body">
+        {% if events %}
+        <div class="fc-timeline fc-timeline-full">
+          {% for ev in events %}
+          <div class="fc-timeline-item fc-timeline-item-full">
+            <div class="fc-timeline-dot fc-dot-{{ ev.action }}">
+              <i class="bi {{ ev.action_icon() }}"></i>
+            </div>
+            <div class="fc-timeline-content flex-grow-1 bg-black p-3 rounded border border-secondary mb-3">
+              <div class="d-flex justify-content-between align-items-start flex-wrap gap-1 mb-1">
+                <div>
+                  <span class="fc-badge fc-badge-{{ ev.action }} fs-6">{{ ev.action | title }}</span>
+                  <span class="text-light fw-semibold ms-2">{{ ev.performed_by }}</span>
+                </div>
+                <div class="text-muted small font-mono">
+                  <i class="bi bi-clock me-1"></i>{{ ev.event_timestamp.strftime('%Y-%m-%d %H:%M:%S UTC') }}
+                </div>
+              </div>
+
+              {% if ev.event_detail %}
+              <div class="text-light small mt-2 mb-2">{{ ev.event_detail }}</div>
+              {% endif %}
+
+              <!-- Cryptographic Seal Info -->
+              <div class="pt-2 border-top border-secondary font-mono small d-flex flex-wrap justify-content-between text-muted" style="font-size:0.75rem;">
+                <div>
+                  <span>Cryptographic Seal:</span>
+                  {% if ev.event_hash and ev.event_hash != 'pending_blockchain_integration' and ev.event_hash != 'pending_ledger' %}
+                  <code class="text-warning ms-1">{{ ev.event_hash[:18] }}…</code>
+                  {% else %}
+                  <span class="badge bg-dark text-muted ms-1">Sealed in Ledger</span>
+                  {% endif %}
+                </div>
+                <div>
+                  <span>Predecessor Link:</span>
+                  <code class="text-secondary ms-1">{{ ev.previous_event_hash[:12] }}…</code>
+                </div>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-5 text-muted">No custody events recorded for this evidence item.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Associated Cryptographic Ledger Blocks -->
+  <div class="col-lg-4">
+    <div class="fc-panel">
+      <div class="fc-panel-header">
+        <h6 class="mb-0 text-light fw-semibold">
+          <i class="bi bi-boxes me-2 text-warning"></i>Cryptographic Ledger Blocks
+          <span class="badge bg-secondary ms-1">{{ blocks | length }}</span>
+        </h6>
+      </div>
+      <div class="fc-panel-body p-0">
+        {% if blocks %}
+        <div class="list-group list-group-flush bg-transparent">
+          {% for b in blocks %}
+          <div class="list-group-item bg-transparent border-secondary py-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="badge bg-secondary font-mono">Block #{{ b.block_index }}</span>
+              <span class="fc-badge fc-badge-{{ b.action }}">{{ b.action }}</span>
+            </div>
+            <div class="text-muted small font-mono mb-1" style="font-size:0.7rem;">
+              {{ b.timestamp.strftime('%Y-%m-%d %H:%M') }}
+            </div>
+            <div class="text-muted small mb-2 text-truncate" title="{{ b.event_detail }}">
+              {{ b.event_detail or b.performed_by }}
+            </div>
+            <div class="bg-black p-2 rounded small font-mono" style="font-size:0.68rem;">
+              <div class="text-muted">Hash: <span class="text-warning">{{ b.block_hash[:16] }}…</span></div>
+              <div class="text-muted">Prev: <span class="text-secondary">{{ b.previous_hash[:16] }}…</span></div>
+            </div>
+            <div class="mt-2 text-end">
+              <a href="{{ url_for('blockchain.block_detail', block_index=b.block_index) }}" class="btn btn-outline-info btn-xs">
+                Inspect Block
+              </a>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-4 text-muted small">No blocks sealed yet.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

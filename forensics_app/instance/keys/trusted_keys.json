@@ -1,0 +1,28 @@
+{
+  "version": "7.0.0",
+  "active_key_id": "KEY-20261114150737",
+  "keys": {
+    "KEY-2026-PRIMARY": {
+      "key_id": "KEY-2026-PRIMARY",
+      "algorithm": "RSA-PKCS1v1.5-SHA256",
+      "bits": 1024,
+      "created_at": "2026-11-14T15:07:37.433561",
+      "status": "ROTATED",
+      "fingerprint": "a32587cbd5ac54779a7c1ed05a1a8c77ead46b2785254310fe283baae04bdcf1",
+      "revoked_at": null,
+      "revocation_reason": null,
+      "rotated_at": "2026-11-14T15:07:37.468708"
+    },
+    "KEY-20261114150737": {
+      "key_id": "KEY-20261114150737",
+      "algorithm": "RSA-PKCS1v1.5-SHA256",
+      "bits": 512,
+      "created_at": "2026-11-14T15:07:37.468795",
+      "status": "REVOKED",
+      "fingerprint": "f1e74b271e830cf066191761db9f632e1ae31a08bfa5a5d19cc9e6393fe33fa1",
+      "rotation_reason": "Test rotation",
+      "revoked_at": "2026-11-14T15:07:37.470560",
+      "revocation_reason": "Test compromise revocation"
+    }
+  }
+}

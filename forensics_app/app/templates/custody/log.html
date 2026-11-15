@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block page_icon %}<i class="bi bi-link-45deg me-2 text-warning"></i>{% endblock %}
+
+{% block content %}
+
+<!-- Notice -->
+<div class="alert alert-secondary border-warning mb-4">
+  <i class="bi bi-info-circle-fill me-2 text-warning"></i>
+  <strong>Chain of Custody Log —</strong>
+  This table records every significant action performed on evidence items.
+  The <code>previous_event_hash</code> and <code>event_hash</code> fields are
+  <strong>reserved for future blockchain integration</strong> and are not yet active cryptographic proofs.
+</div>
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-4">
+    <div class="fc-mini-stat">
+      <i class="bi bi-journals text-warning me-2"></i>
+      <span class="text-light fw-semibold">{{ total }}</span>
+      <span class="text-muted ms-1">Total Events</span>
+    </div>
+  </div>
+</div>
+
+<!-- Custody Events Table -->
+<div class="fc-panel">
+  <div class="fc-panel-header">
+    <h6 class="mb-0 text-light fw-semibold">
+      <i class="bi bi-journals me-2 text-warning"></i>All Custody Events
+    </h6>
+  </div>
+  <div class="fc-panel-body p-0">
+    {% if events %}
+    <div class="table-responsive">
+      <table class="table fc-table mb-0">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Evidence ID</th>
+            <th>Action</th>
+            <th>Performed By</th>
+            <th>Detail</th>
+            <th>Timestamp</th>
+            <th title="Reserved for blockchain integration — not yet active">Event Hash (Future)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in events %}
+          <tr>
+            <td class="text-muted small">{{ ev.id }}</td>
+            <td>
+              <a href="{{ url_for('evidence.detail', evidence_id=ev.evidence_id) }}"
+                 class="text-warning font-mono small">{{ ev.evidence_id }}</a>
+            </td>
+            <td>
+              <span class="d-flex align-items-center gap-1">
+                <i class="bi {{ ev.action_icon() }} small"></i>
+                <span class="text-light small">{{ ev.action | title }}</span>
+              </span>
+            </td>
+            <td class="text-muted small">{{ ev.performed_by }}</td>
+            <td class="text-muted small" style="max-width:220px;">
+              <span title="{{ ev.event_detail }}">{{ (ev.event_detail or '') | truncate(60) }}</span>
+            </td>
+            <td class="text-muted small font-mono">{{ ev.event_timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td>
+              <span class="badge bg-dark text-muted font-mono small" title="Blockchain integration pending">
+                {{ ev.event_hash[:18] }}…
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center py-5 text-muted">
+      <i class="bi bi-journals fs-2 mb-2 d-block"></i>No custody events recorded yet.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}
