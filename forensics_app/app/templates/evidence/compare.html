@@ -1,89 +1,96 @@
 {% extends "base.html" %}
-{% block page_icon %}<i class="bi bi-file-earmark-diff me-2 text-warning"></i>{% endblock %}
-
-{% block breadcrumb %}
-<nav aria-label="breadcrumb" class="mt-1">
-  <ol class="breadcrumb breadcrumb-sm mb-0">
-    <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-warning">Dashboard</a></li>
-    <li class="breadcrumb-item"><a href="{{ url_for('evidence.list_evidence') }}" class="text-warning">Evidence</a></li>
-    <li class="breadcrumb-item"><a href="{{ url_for('evidence.detail', evidence_id=evidence.evidence_id) }}" class="text-warning">{{ evidence.evidence_id }}</a></li>
-    <li class="breadcrumb-item active text-muted">Integrity Comparison</li>
-  </ol>
-</nav>
-{% endblock %}
-
-{% block page_actions %}
-<a href="{{ url_for('evidence.detail', evidence_id=evidence.evidence_id) }}" class="btn btn-outline-secondary btn-sm">
-  <i class="bi bi-arrow-left me-1"></i>Back to Evidence
-</a>
-<a href="{{ url_for('evidence.download_pdf_report', evidence_id=evidence.evidence_id) }}" class="btn btn-warning btn-sm fw-semibold">
-  <i class="bi bi-file-earmark-pdf-fill me-1"></i>Export PDF Report
-</a>
-{% endblock %}
+{% block title %}Cryptographic Integrity Comparison | ForensicChain{% endblock %}
+{% block page_icon %}<i class="bi bi-file-earmark-diff me-2 text-primary"></i>{% endblock %}
 
 {% block content %}
+<!-- Header & Actions -->
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <div>
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-1">
+        <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-decoration-none" style="color: var(--fc-primary);">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('evidence.list_evidence') }}" class="text-decoration-none" style="color: var(--fc-primary);">Evidence</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('evidence.detail', evidence_id=evidence.evidence_id) }}" class="text-decoration-none" style="color: var(--fc-primary);">{{ evidence.evidence_id }}</a></li>
+        <li class="breadcrumb-item active text-muted" aria-current="page">Integrity Comparison</li>
+      </ol>
+    </nav>
+    <h4 class="fw-bold mb-1" style="color: var(--fc-text);">
+      <i class="bi bi-shield-check text-primary me-2"></i>Cryptographic Integrity Comparison
+    </h4>
+    <p class="text-muted small mb-0">Byte-Level SHA-256 Re-Verification Against Immutable Blockchain Baseline</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('evidence.detail', evidence_id=evidence.evidence_id) }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Back to Evidence
+    </a>
+    <a href="{{ url_for('evidence.download_pdf_report', evidence_id=evidence.evidence_id) }}" class="btn btn-primary btn-sm">
+      <i class="bi bi-file-earmark-pdf-fill me-1"></i>Export PDF Report
+    </a>
+  </div>
+</div>
 
 <!-- Prominent PASS / FAIL Decision Banner -->
-<div class="alert {% if comparison.status == 'PASS' %}alert-success{% else %}alert-danger{% endif %} border mb-4 py-3" role="alert">
-  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-    <div class="d-flex align-items-center gap-3">
-      <div class="fs-1">
-        {% if comparison.status == 'PASS' %}
-        <i class="bi bi-shield-check text-success"></i>
-        {% else %}
-        <i class="bi bi-shield-x text-danger"></i>
-        {% endif %}
+<div class="card border mb-4" style="border-radius: 12px; border-color: {% if comparison.status == 'PASS' %}#86EFAC{% else %}#FECACA{% endif %} !important; background: {% if comparison.status == 'PASS' %}#F0FDF4{% else %}#FEF2F2{% endif %};">
+  <div class="card-body p-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+      <div class="d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-circle" style="width: 56px; height: 56px; background: {% if comparison.status == 'PASS' %}#DCFCE7{% else %}#FEE2E2{% endif %}; color: {% if comparison.status == 'PASS' %}#15803D{% else %}#DC2626{% endif %}; font-size: 1.75rem;">
+          {% if comparison.status == 'PASS' %}
+          <i class="bi bi-shield-check"></i>
+          {% else %}
+          <i class="bi bi-shield-x"></i>
+          {% endif %}
+        </div>
+        <div>
+          <h4 class="mb-1 fw-bold" style="color: var(--fc-text);">
+            INTEGRITY STATUS: 
+            <span class="badge {% if comparison.status == 'PASS' %}bg-success{% else %}bg-danger{% endif %} fs-6 ms-1" style="font-weight: 700;">
+              {{ comparison.status }}
+            </span>
+          </h4>
+          <div class="small" style="color: {% if comparison.status == 'PASS' %}#166534{% else %}#991B1B{% endif %};">{{ comparison.notes }}</div>
+        </div>
       </div>
       <div>
-        <h4 class="mb-1 fw-bold text-light">
-          INTEGRITY STATUS: 
-          <span class="badge {% if comparison.status == 'PASS' %}bg-success{% else %}bg-danger{% endif %} fs-5 ms-1">
-            {{ comparison.status }}
-          </span>
-        </h4>
-        <div class="text-light small">{{ comparison.notes }}</div>
+        <span class="badge font-mono text-muted p-2" style="background: #FFFFFF; border: 1px solid var(--fc-border);">Comparison: {{ comparison.timestamp[:19] }} UTC</span>
       </div>
-    </div>
-    <div>
-      <span class="badge bg-dark font-mono text-muted">Comparison: {{ comparison.timestamp[:19] }} UTC</span>
     </div>
   </div>
 </div>
 
 <div class="row g-4">
-
   <!-- Left: Baseline Evidence Record -->
   <div class="col-lg-6">
-    <div class="fc-panel h-100">
-      <div class="fc-panel-header d-flex justify-content-between align-items-center">
-        <h6 class="mb-0 text-light fw-semibold">
-          <i class="bi bi-shield-lock-fill me-2 text-warning"></i>Baseline Stored Evidence
-        </h6>
-        <span class="badge bg-secondary font-mono">Original Baseline</span>
+    <div class="fc-card h-100">
+      <div class="fc-card-header d-flex justify-content-between align-items-center">
+        <span class="fc-card-title">
+          <i class="bi bi-shield-lock-fill me-2 text-primary"></i>Baseline Stored Evidence
+        </span>
+        <span class="badge font-mono" style="background: var(--fc-secondary); color: var(--fc-primary); font-weight:600;">Original Baseline</span>
       </div>
-      <div class="fc-panel-body">
-        <table class="table fc-detail-table mb-0">
+      <div class="fc-card-body p-0">
+        <table class="table fc-table mb-0 align-middle">
           <tbody>
             <tr>
-              <td class="text-muted">Evidence ID</td>
-              <td class="font-mono text-warning fw-bold">{{ evidence.evidence_id }}</td>
+              <td class="text-muted ps-3" style="width: 150px;">Evidence ID</td>
+              <td class="font-mono fw-bold pe-3" style="color: var(--fc-primary);">{{ evidence.evidence_id }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Filename</td>
-              <td class="text-light">{{ comparison.baseline_filename }}</td>
+              <td class="text-muted ps-3">Filename</td>
+              <td class="pe-3 fw-semibold" style="color: var(--fc-text);">{{ comparison.baseline_filename }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Baseline Size</td>
-              <td class="text-light">{{ comparison.baseline_size }} bytes ({{ evidence.file_size_human() }})</td>
+              <td class="text-muted ps-3">Baseline Size</td>
+              <td class="pe-3" style="color: var(--fc-text);">{{ comparison.baseline_size }} bytes ({{ evidence.file_size_human() }})</td>
             </tr>
             <tr>
-              <td class="text-muted">Upload Timestamp</td>
-              <td class="text-muted small font-mono">{{ evidence.upload_timestamp.strftime('%Y-%m-%d %H:%M:%S UTC') }}</td>
+              <td class="text-muted ps-3">Upload Timestamp</td>
+              <td class="text-muted small font-mono pe-3">{{ evidence.upload_timestamp.strftime('%Y-%m-%d %H:%M:%S UTC') }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Recorded SHA-256</td>
-              <td>
-                <code class="d-block text-warning font-mono text-break bg-black p-2 rounded small">
+              <td class="text-muted ps-3">Recorded SHA-256</td>
+              <td class="pe-3">
+                <code class="d-block font-mono text-break p-2 rounded small" style="background: #F8FAFC; border: 1px solid var(--fc-border); color: var(--fc-primary);">
                   {{ comparison.baseline_hash }}
                 </code>
               </td>
@@ -96,31 +103,31 @@
 
   <!-- Right: Candidate / Current Disk File -->
   <div class="col-lg-6">
-    <div class="fc-panel h-100">
-      <div class="fc-panel-header d-flex justify-content-between align-items-center">
-        <h6 class="mb-0 text-light fw-semibold">
-          <i class="bi bi-hdd-fill me-2 text-info"></i>Candidate / Current File Inspection
-        </h6>
+    <div class="fc-card h-100">
+      <div class="fc-card-header d-flex justify-content-between align-items-center">
+        <span class="fc-card-title">
+          <i class="bi bi-hdd-fill me-2 text-primary"></i>Candidate / Current File Inspection
+        </span>
         <span class="badge {% if comparison.status == 'PASS' %}bg-success{% else %}bg-danger{% endif %} font-mono">
           {{ comparison.candidate_filename }}
         </span>
       </div>
-      <div class="fc-panel-body">
-        <table class="table fc-detail-table mb-0">
+      <div class="fc-card-body p-0">
+        <table class="table fc-table mb-0 align-middle">
           <tbody>
             <tr>
-              <td class="text-muted">Source Target</td>
-              <td class="text-light">{{ comparison.candidate_filename }}</td>
+              <td class="text-muted ps-3" style="width: 150px;">Source Target</td>
+              <td class="pe-3 fw-semibold" style="color: var(--fc-text);">{{ comparison.candidate_filename }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Candidate Size</td>
-              <td class="text-light">
+              <td class="text-muted ps-3">Candidate Size</td>
+              <td class="pe-3" style="color: var(--fc-text);">
                 {% if comparison.candidate_size is not none %}
                 {{ comparison.candidate_size }} bytes
                 {% if comparison.size_difference != 0 %}
                 <span class="badge bg-danger ms-1">Diff: {{ '+' if comparison.size_difference > 0 else '' }}{{ comparison.size_difference }} bytes</span>
                 {% else %}
-                <span class="badge bg-success ms-1">Size Matches</span>
+                <span class="badge bg-success ms-1">Exact Match</span>
                 {% endif %}
                 {% else %}
                 <span class="text-muted">File missing</span>
@@ -128,8 +135,8 @@
               </td>
             </tr>
             <tr>
-              <td class="text-muted">Hash Match</td>
-              <td>
+              <td class="text-muted ps-3">Hash Match</td>
+              <td class="pe-3">
                 {% if comparison.candidate_hash == comparison.baseline_hash %}
                 <span class="badge bg-success"><i class="bi bi-check-circle-fill me-1"></i>Exact SHA-256 Match</span>
                 {% else %}
@@ -138,13 +145,13 @@
               </td>
             </tr>
             <tr>
-              <td class="text-muted">Inspection Time</td>
-              <td class="text-muted small font-mono">{{ comparison.timestamp[:19] }} UTC</td>
+              <td class="text-muted ps-3">Inspection Time</td>
+              <td class="text-muted small font-mono pe-3">{{ comparison.timestamp[:19] }} UTC</td>
             </tr>
             <tr>
-              <td class="text-muted">Candidate SHA-256</td>
-              <td>
-                <code class="d-block {% if comparison.status == 'PASS' %}text-success{% else %}text-danger{% endif %} font-mono text-break bg-black p-2 rounded small">
+              <td class="text-muted ps-3">Candidate SHA-256</td>
+              <td class="pe-3">
+                <code class="d-block font-mono text-break p-2 rounded small" style="background: #F8FAFC; border: 1px solid var(--fc-border); color: {% if comparison.status == 'PASS' %}#15803D{% else %}#DC2626{% endif %}; font-weight: 600;">
                   {{ comparison.candidate_hash or 'Not calculated' }}
                 </code>
               </td>
@@ -154,31 +161,30 @@
       </div>
     </div>
   </div>
-
 </div>
 
 <!-- Upload Candidate File to Test Against Baseline -->
-<div class="fc-panel mt-4">
-  <div class="fc-panel-header">
-    <h6 class="mb-0 text-light fw-semibold">
-      <i class="bi bi-cloud-arrow-up me-2 text-warning"></i>Compare Against an External or Modified Candidate File
-    </h6>
+<div class="fc-card mt-4">
+  <div class="fc-card-header">
+    <span class="fc-card-title">
+      <i class="bi bi-cloud-arrow-up me-2 text-primary"></i>Compare Against an External or Modified Candidate File
+    </span>
   </div>
-  <div class="fc-panel-body">
+  <div class="fc-card-body p-4">
     <p class="small text-muted mb-3">
       Upload an alternative, recovered, or suspected modified copy of this evidence file to perform a cryptographic byte-level SHA-256 differential comparison against the immutable baseline:
     </p>
     <form method="POST" enctype="multipart/form-data" class="row g-3 align-items-center">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="col-md-8">
-        <input type="file" name="candidate_file" class="form-control fc-input" required />
+        <input type="file" name="candidate_file" class="form-control form-control-sm" required />
       </div>
       <div class="col-md-4">
-        <button type="submit" class="btn btn-warning btn-sm fw-semibold">
+        <button type="submit" class="btn btn-primary btn-sm">
           <i class="bi bi-arrow-left-right me-1"></i>Execute Comparative Analysis
         </button>
       </div>
     </form>
   </div>
 </div>
-
 {% endblock %}

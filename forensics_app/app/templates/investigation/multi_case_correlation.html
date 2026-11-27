@@ -3,196 +3,200 @@
 {% block title %}Multi-Case Forensic Correlation | ForensicChain{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-4 py-3">
-
-  <!-- Breadcrumbs & Header -->
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-      <nav aria-label="breadcrumb">
-        <ol class="breadcrumb mb-1">
-          <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-warning text-decoration-none">Home</a></li>
-          <li class="breadcrumb-item"><a href="{{ url_for('investigation.dashboard') }}" class="text-warning text-decoration-none">Investigation</a></li>
-          <li class="breadcrumb-item active text-light" aria-current="page">Multi-Case Correlation</li>
-        </ol>
-      </nav>
-      <h2 class="text-light fw-bold mb-0">
-        <i class="bi bi-intersect text-warning me-2"></i>Multi-Case Forensic Correlation Intelligence
-      </h2>
-      <p class="text-muted small mb-0">
-        Cross-Case Analysis of Shared Exfiltration Links, Identical Cryptographic Hashes, and Repeated External Contacts
-      </p>
-    </div>
-    <div class="d-flex gap-2">
-      <a href="{{ url_for('investigation.multi_case_correlation', record_custody=1) }}" class="btn btn-warning btn-sm fw-semibold">
-        <i class="bi bi-shield-check me-1"></i>Seal Findings to Blockchain
-      </a>
-      <a href="{{ url_for('investigation.relationship_graph') }}" class="btn btn-outline-info btn-sm">
-        <i class="bi bi-diagram-3 me-1"></i>Relationship Graph
-      </a>
-    </div>
+<!-- Breadcrumbs & Header -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-1">
+        <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-decoration-none" style="color: var(--fc-primary);">Home</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('investigation.dashboard') }}" class="text-decoration-none" style="color: var(--fc-primary);">Investigation</a></li>
+        <li class="breadcrumb-item active text-muted" aria-current="page">Multi-Case Correlation</li>
+      </ol>
+    </nav>
+    <h4 class="fw-bold mb-1" style="color: var(--fc-text);">
+      <i class="bi bi-intersect text-primary me-2"></i>Multi-Case Forensic Correlation Intelligence
+    </h4>
+    <p class="text-muted small mb-0">
+      Cross-Case Analysis of Shared Exfiltration Links, Identical Cryptographic Hashes &amp; Common External Contacts
+    </p>
   </div>
-
-  <!-- Flash Messages -->
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-      {% for category, message in messages %}
-        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-          {{ message }}
-          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-      {% endfor %}
-    {% endif %}
-  {% endwith %}
-
-  <!-- Multi-Case Intelligence Disclaimer -->
-  <div class="alert alert-dark border-secondary text-muted small mb-4 py-2">
-    <i class="bi bi-info-circle-fill text-info me-2"></i>
-    <strong>CROSS-CASE INTELLIGENCE NOTICE:</strong> Shared URLs, public IP ranges, or identical attachment hashes across cases provide analytical investigative leads.
-    In accordance with digital forensics standards, cases are <u>never automatically merged</u>, nor is a single actor assumed without independent identity substantiation.
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('investigation.multi_case_correlation', record_custody=1) }}" class="btn btn-warning btn-sm fw-semibold">
+      <i class="bi bi-shield-check me-1"></i>Seal Findings to Blockchain
+    </a>
+    <a href="{{ url_for('investigation.relationship_graph') }}" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-diagram-3 me-1"></i>Relationship Graph
+    </a>
   </div>
-
-  <!-- Summary Row -->
-  <div class="row g-3 mb-4">
-    <div class="col-md-4">
-      <div class="card fc-card bg-dark border-secondary">
-        <div class="card-body py-2">
-          <small class="text-muted text-uppercase">Cases Compared</small>
-          <h4 class="text-light fw-bold mb-0">{{ report.total_cases_analyzed }}</h4>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card fc-card bg-dark border-secondary">
-        <div class="card-body py-2">
-          <small class="text-muted text-uppercase">Shared Indicators Discovered</small>
-          <h4 class="text-warning fw-bold mb-0">{{ report.total_shared_indicators }}</h4>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card fc-card bg-dark border-secondary">
-        <div class="card-body py-2">
-          <small class="text-muted text-uppercase">Correlated Case Pairs</small>
-          <h4 class="text-info fw-bold mb-0">{{ report.correlated_pairs|length }}</h4>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Shared Indicators Table -->
-  <div class="card fc-card bg-dark border-secondary mb-4">
-    <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center">
-      <span class="text-light fw-semibold">
-        <i class="bi bi-link-45deg text-warning me-2"></i>Shared Evidentiary Indicators Across Cases ({{ report.total_shared_indicators }})
-      </span>
-      <span class="text-muted small">Cryptographic &amp; Identifier Linkage</span>
-    </div>
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-dark table-hover table-sm align-middle mb-0">
-          <thead>
-            <tr class="text-muted small">
-              <th>Indicator Type</th>
-              <th>Matched Identifier / Hash / URL</th>
-              <th>Cases Involved</th>
-              <th>Evidence Sources</th>
-              <th>Confidence</th>
-              <th>Matching Basis & Limitations</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for ind in report.shared_indicators %}
-            <tr>
-              <td>
-                {% if ind.indicator_type == 'shared_url' %}
-                <span class="badge bg-danger">Shared URL</span>
-                {% elif ind.indicator_type == 'shared_hash' %}
-                <span class="badge bg-success">Identical Hash</span>
-                {% elif ind.indicator_type == 'common_contact' %}
-                <span class="badge bg-warning text-dark">Common Contact</span>
-                {% else %}
-                <span class="badge bg-secondary">{{ ind.indicator_type }}</span>
-                {% endif %}
-              </td>
-              <td class="font-mono text-warning small text-truncate" style="max-width: 240px;">
-                {{ ind.value }}
-              </td>
-              <td>
-                {% for cid in ind.case_ids %}
-                <a href="{{ url_for('investigation.case_detail', case_id=cid) }}" class="badge bg-primary text-decoration-none me-1 font-mono">
-                  {{ cid }}
-                </a>
-                {% endfor %}
-              </td>
-              <td>
-                {% for eid in ind.evidence_ids %}
-                <span class="badge bg-dark border border-secondary text-info font-mono small me-1">{{ eid }}</span>
-                {% endfor %}
-              </td>
-              <td>
-                <span class="badge {% if ind.confidence == 'HIGH' %}bg-success{% else %}bg-secondary{% endif %}">
-                  {{ ind.confidence }}
-                </span>
-              </td>
-              <td class="text-muted small" style="max-width: 260px;">
-                {{ ind.matching_basis }}
-              </td>
-            </tr>
-            {% else %}
-            <tr>
-              <td colspan="6" class="text-center text-muted py-4">
-                No cross-case indicator overlap detected among current cases.
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- Pairwise Correlation Matrix Card -->
-  {% if report.correlated_pairs %}
-  <div class="card fc-card bg-dark border-secondary">
-    <div class="card-header bg-dark border-secondary">
-      <span class="text-light fw-semibold"><i class="bi bi-grid-3x3 me-2 text-info"></i>Correlated Case Pairings</span>
-    </div>
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-dark table-hover table-sm align-middle mb-0">
-          <thead>
-            <tr class="text-muted small">
-              <th>Case A</th>
-              <th>Case B</th>
-              <th>Shared Indicators</th>
-              <th>Linkage Strength</th>
-              <th>Investigation Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for pair in report.correlated_pairs %}
-            <tr>
-              <td class="font-mono text-warning fw-bold">{{ pair.case_a }}</td>
-              <td class="font-mono text-warning fw-bold">{{ pair.case_b }}</td>
-              <td><span class="badge bg-secondary">{{ pair.shared_indicator_count }} common indicators</span></td>
-              <td>
-                <span class="badge {% if pair.relationship_strength == 'STRONG' %}bg-danger{% elif pair.relationship_strength == 'MODERATE' %}bg-warning text-dark{% else %}bg-info{% endif %}">
-                  {{ pair.relationship_strength }}
-                </span>
-              </td>
-              <td>
-                <a href="{{ url_for('investigation.relationship_graph', case_id=pair.case_a) }}" class="btn btn-sm btn-outline-info py-0 px-2">
-                  Inspect in Graph
-                </a>
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-  {% endif %}
-
 </div>
+
+<!-- Multi-Case Intelligence Disclaimer -->
+<div class="alert alert-light border mb-4 py-2" style="background: #F8FAFC; border-color: var(--fc-border) !important;">
+  <div class="d-flex align-items-center">
+    <i class="bi bi-info-circle-fill text-primary fs-5 me-2"></i>
+    <div class="small text-muted">
+      <strong style="color: var(--fc-text);">CROSS-CASE INTELLIGENCE NOTICE:</strong> Shared URLs, public IP ranges, or identical attachment hashes across cases provide analytical investigative leads.
+      In accordance with digital forensics standards, cases are <u>never automatically merged</u>, nor is a single actor assumed without independent identity substantiation.
+    </div>
+  </div>
+</div>
+
+<!-- Summary Row -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="fc-stat-card">
+      <div class="fc-stat-icon" style="background: #EAF1FF; color: var(--fc-primary);">
+        <i class="bi bi-folder2-open"></i>
+      </div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value">{{ report.total_cases_analyzed }}</div>
+        <div class="fc-stat-label">Cases Compared</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="fc-stat-card">
+      <div class="fc-stat-icon" style="background: #FEF3C7; color: #D97706;">
+        <i class="bi bi-link-45deg"></i>
+      </div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value" style="color: #D97706;">{{ report.total_shared_indicators }}</div>
+        <div class="fc-stat-label">Shared Indicators Discovered</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="fc-stat-card">
+      <div class="fc-stat-icon" style="background: #DCFCE7; color: #15803D;">
+        <i class="bi bi-diagram-2"></i>
+      </div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value" style="color: #15803D;">{{ report.correlated_pairs|length }}</div>
+        <div class="fc-stat-label">Correlated Case Pairs</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Shared Indicators Table -->
+<div class="fc-card mb-4">
+  <div class="fc-card-header d-flex justify-content-between align-items-center">
+    <span class="fc-card-title">
+      <i class="bi bi-link-45deg text-primary me-2"></i>Shared Evidentiary Indicators Across Cases ({{ report.total_shared_indicators }})
+    </span>
+    <span class="badge" style="background: var(--fc-secondary); color: var(--fc-primary);">Cryptographic &amp; Identifier Linkage</span>
+  </div>
+  <div class="fc-card-body p-0">
+    <div class="table-responsive">
+      <table class="table fc-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th class="ps-3">Indicator Type</th>
+            <th>Matched Identifier / Hash / URL</th>
+            <th>Cases Involved</th>
+            <th>Evidence Sources</th>
+            <th>Confidence</th>
+            <th class="pe-3">Matching Basis &amp; Limitations</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ind in report.shared_indicators %}
+          <tr>
+            <td class="ps-3">
+              {% if ind.indicator_type == 'shared_url' %}
+              <span class="badge" style="background: #FEE2E2; color: #DC2626; font-weight:600;">Shared URL</span>
+              {% elif ind.indicator_type == 'shared_hash' %}
+              <span class="badge" style="background: #DCFCE7; color: #15803D; font-weight:600;">Identical Hash</span>
+              {% elif ind.indicator_type == 'common_contact' %}
+              <span class="badge" style="background: #FEF3C7; color: #D97706; font-weight:600;">Common Contact</span>
+              {% else %}
+              <span class="badge" style="background: #F1F5F9; color: #475569; font-weight:600;">{{ ind.indicator_type }}</span>
+              {% endif %}
+            </td>
+            <td class="font-mono small text-truncate" style="max-width: 240px; color: var(--fc-primary);">
+              {{ ind.value }}
+            </td>
+            <td>
+              {% for cid in ind.case_ids %}
+              <a href="{{ url_for('investigation.case_detail', case_id=cid) }}" class="badge text-decoration-none me-1 font-mono" style="background: var(--fc-secondary); color: var(--fc-primary); font-weight:600;">
+                {{ cid }}
+              </a>
+              {% endfor %}
+            </td>
+            <td>
+              {% for eid in ind.evidence_ids %}
+              <span class="badge font-mono small me-1" style="background: #F1F5F9; color: #475569; border: 1px solid var(--fc-border);">{{ eid }}</span>
+              {% endfor %}
+            </td>
+            <td>
+              <span class="badge {% if ind.confidence == 'HIGH' %}bg-success{% else %}bg-secondary{% endif %}" style="font-weight:600;">
+                {{ ind.confidence }}
+              </span>
+            </td>
+            <td class="text-muted small pe-3" style="max-width: 260px;">
+              {{ ind.matching_basis }}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" class="text-center text-muted py-5">
+              <i class="bi bi-shield-check display-6 d-block mb-2 text-success opacity-50"></i>
+              No cross-case indicator overlap detected among current cases.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Pairwise Correlation Matrix Card -->
+{% if report.correlated_pairs %}
+<div class="fc-card">
+  <div class="fc-card-header">
+    <span class="fc-card-title">
+      <i class="bi bi-grid-3x3 me-2 text-primary"></i>Correlated Case Pairings
+    </span>
+  </div>
+  <div class="fc-card-body p-0">
+    <div class="table-responsive">
+      <table class="table fc-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th class="ps-3">Case A</th>
+            <th>Case B</th>
+            <th>Shared Indicators</th>
+            <th>Linkage Strength</th>
+            <th class="text-end pe-3">Investigation Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for pair in report.correlated_pairs %}
+          <tr>
+            <td class="ps-3 font-mono fw-bold" style="color: var(--fc-primary);">{{ pair.case_a }}</td>
+            <td class="font-mono fw-bold" style="color: var(--fc-primary);">{{ pair.case_b }}</td>
+            <td>
+              <span class="badge" style="background: #F1F5F9; color: #475569; font-weight: 500;">
+                {{ pair.shared_indicator_count }} common indicators
+              </span>
+            </td>
+            <td>
+              <span class="badge {% if pair.relationship_strength == 'STRONG' %}bg-danger{% elif pair.relationship_strength == 'MODERATE' %}bg-warning text-dark{% else %}bg-info{% endif %}" style="font-weight:600;">
+                {{ pair.relationship_strength }}
+              </span>
+            </td>
+            <td class="text-end pe-3">
+              <a href="{{ url_for('investigation.relationship_graph', case_id=pair.case_a) }}" class="btn btn-sm btn-outline-primary py-1 px-2">
+                <i class="bi bi-diagram-3 me-1"></i>Inspect in Graph
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

@@ -3,139 +3,167 @@
 {% block title %}Data Exfiltration Pathway Analysis | ForensicChain{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-4 py-3">
+<!-- Breadcrumbs & Header -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-1">
+        <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-decoration-none"
+            style="color: var(--fc-primary);">Home</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('investigation.dashboard') }}" class="text-decoration-none"
+            style="color: var(--fc-primary);">Investigation</a></li>
+        <li class="breadcrumb-item active text-muted" aria-current="page">Exfiltration Pathways</li>
+      </ol>
+    </nav>
+    <h4 class="fw-bold mb-1" style="color: var(--fc-text);">
+      <i class="bi bi-box-arrow-up-right text-danger me-2"></i>Data Exfiltration Pathway Reconstruction
+    </h4>
+    <p class="text-muted small mb-0">
+      Multi-Stage Chronological Analysis of Staged Assets, External Transmission Channels &amp; Telemetry Gaps
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('investigation.relationship_graph') }}" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-diagram-3 me-1"></i>View in Graph
+    </a>
+    <a href="{{ url_for('investigation.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Dashboard
+    </a>
+  </div>
+</div>
 
-  <!-- Breadcrumbs & Header -->
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-      <nav aria-label="breadcrumb">
-        <ol class="breadcrumb mb-1">
-          <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-warning text-decoration-none">Home</a></li>
-          <li class="breadcrumb-item"><a href="{{ url_for('investigation.dashboard') }}" class="text-warning text-decoration-none">Investigation</a></li>
-          <li class="breadcrumb-item active text-light" aria-current="page">Exfiltration Pathways</li>
-        </ol>
-      </nav>
-      <h2 class="text-light fw-bold mb-0">
-        <i class="bi bi-box-arrow-up-right text-danger me-2"></i>Data Exfiltration Pathway Reconstruction
-      </h2>
-      <p class="text-muted small mb-0">
-        Chronological Multi-Stage Analysis of Staged Assets, External Transmission Channels, and Telemetry Evidence Gaps
-      </p>
-    </div>
-    <div class="d-flex gap-2">
-      <a href="{{ url_for('investigation.relationship_graph') }}" class="btn btn-outline-info btn-sm">
-        <i class="bi bi-diagram-3 me-1"></i>View in Graph
-      </a>
-      <a href="{{ url_for('investigation.dashboard') }}" class="btn btn-outline-secondary btn-sm">
-        <i class="bi bi-arrow-left me-1"></i>Dashboard
-      </a>
+<!-- Mandatory Forensic Disclaimer Banner -->
+<div class="alert alert-light border mb-4 py-3" style="background: #FFFBEB; border-color: #FDE68A !important;">
+  <div class="d-flex align-items-center">
+    <i class="bi bi-shield-exclamation text-warning fs-3 me-3"></i>
+    <div class="small" style="color: #92400E;">
+      <strong class="text-dark">EVIDENTIARY PRINCIPLE &amp; NON-PRESUMPTION OF GUILT:</strong>
+      Reconstruction of an exfiltration pathway establishes that communication and file staging occurred.
+      It <u>does not prove completed off-premise reception</u> unless corroborated by outbound gateway telemetry or
+      delivery receipts.
+      Stages are explicitly partitioned into <strong>Confirmed Observations</strong>, <strong>Possible
+        Relationships</strong>, and <strong>Unverified Hypotheses</strong>.
     </div>
   </div>
+</div>
 
-  <!-- Mandatory Forensic Disclaimer Banner -->
-  <div class="alert alert-dark border-warning text-light small mb-4 py-2">
-    <div class="d-flex align-items-center">
-      <i class="bi bi-shield-exclamation text-warning fs-4 me-3"></i>
-      <div>
-        <strong class="text-warning">EVIDENTIARY PRINCIPLE & NON-PRESUMPTION OF GUILT:</strong>
-        Reconstruction of an exfiltration pathway establishes that communication and file staging occurred.
-        It <u>does not prove completed off-premise reception</u> unless corroborated by outbound gateway telemetry or delivery receipts.
-        Stages are explicitly partitioned into <strong>Confirmed Observations</strong>, <strong>Possible Relationships</strong>, and <strong>Unverified Hypotheses</strong>.
+<!-- Case Filter Toolbar -->
+<div class="fc-card mb-4">
+  <div class="fc-card-body py-2">
+    <form method="GET" action="{{ url_for('investigation.exfiltration_analysis') }}" class="row g-2 align-items-center">
+      <div class="col-md-5 d-flex align-items-center gap-2">
+        <label class="form-label text-muted small fw-semibold mb-0 text-nowrap">Select Investigation Case:</label>
+        <select name="case_id" class="form-select form-select-sm" onchange="this.form.submit()">
+          {% for c in cases %}
+          <option value="{{ c.case_id }}" {% if selected_case and selected_case.case_id==c.case_id %}selected{% endif
+            %}>
+            {{ c.case_id }} &mdash; {{ c.title }}
+          </option>
+          {% endfor %}
+        </select>
       </div>
+      <div class="col-md-7 text-end">
+        <span class="badge me-2" style="background: #FEE2E2; color: #DC2626; font-size: 0.8rem; font-weight:600;">
+          {{ total_pathways }} Potential Pathway(s) Reconstructed
+        </span>
+        <span class="text-muted small">
+          Case Severity:
+          <span class="badge" style="background: #FEF3C7; color: #D97706; font-weight: 600;">
+            {{ selected_case.severity|upper if selected_case else 'N/A' }}
+          </span>
+        </span>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Pathways List -->
+{% if pathways %}
+{% for pw in pathways %}
+<div class="fc-card mb-4">
+  <div class="fc-card-header d-flex justify-content-between align-items-center py-2" style="background: #F8FAFC;">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <span class="font-mono fw-bold px-2 py-0.5 rounded"
+        style="background: var(--fc-secondary); color: var(--fc-primary); font-size: 0.85rem;">
+        {{ pw.pathway_id }}
+      </span>
+      <span class="fw-semibold" style="color: var(--fc-text);">Target Asset: <code class="px-1 py-0.5 rounded"
+          style="background: #F1F5F9; color: var(--fc-primary);">{{ pw.target_file_or_data }}</code></span>
+      <span class="text-muted small ms-1">&rarr; Destination: <span class="fw-semibold" style="color: #2563EB;">{{
+          pw.destination }}</span></span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge" style="background: #F1F5F9; color: #475569; font-weight: 500;">Subject: {{ pw.employee
+        }}</span>
+      <span class="badge {% if pw.confidence == 'HIGH' %}bg-danger{% else %}bg-warning text-dark{% endif %}"
+        style="font-weight: 600;">
+        Confidence: {{ pw.confidence }}
+      </span>
     </div>
   </div>
-
-  <!-- Case Filter Toolbar -->
-  <div class="card fc-card bg-dark border-secondary mb-4">
-    <div class="card-body py-2">
-      <form method="GET" action="{{ url_for('investigation.exfiltration_analysis') }}" class="row g-2 align-items-center">
-        <div class="col-md-4">
-          <label class="form-label text-muted small fw-semibold mb-0 me-2">Select Investigation Case:</label>
-          <select name="case_id" class="form-select form-select-sm bg-secondary text-light border-0 d-inline-block" onchange="this.form.submit()">
-            {% for c in cases %}
-            <option value="{{ c.case_id }}" {% if selected_case and selected_case.case_id == c.case_id %}selected{% endif %}>
-              {{ c.case_id }} - {{ c.title }}
-            </option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="col-md-8 text-end">
-          <span class="badge bg-danger me-2">{{ total_pathways }} Potential Pathway(s) Reconstructed</span>
-          <span class="text-muted small">Case Severity: <span class="badge bg-warning text-dark">{{ selected_case.severity|upper if selected_case else 'N/A' }}</span></span>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- Pathways List -->
-  {% if pathways %}
-  {% for pw in pathways %}
-  <div class="card fc-card bg-dark border-secondary mb-4">
-    <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center py-2">
-      <div>
-        <span class="font-mono text-warning fw-bold me-2">{{ pw.pathway_id }}</span>
-        <span class="text-light fw-semibold">Target Asset: <code>{{ pw.target_file_or_data }}</code></span>
-        <span class="text-muted small ms-2">→ Destination: <span class="text-info">{{ pw.destination }}</span></span>
-      </div>
-      <div>
-        <span class="badge bg-secondary me-2">Subject: {{ pw.employee }}</span>
-        <span class="badge {% if pw.confidence == 'HIGH' %}bg-danger{% else %}bg-warning text-dark{% endif %}">Confidence: {{ pw.confidence }}</span>
-      </div>
-    </div>
-    <div class="card-body">
-      <!-- Stages Timeline Cards -->
-      <h6 class="text-muted small text-uppercase fw-bold mb-3"><i class="bi bi-bezier2 me-1"></i>Reconstructed Progression Stages:</h6>
-      <div class="row g-3 mb-3">
-        {% for stage in pw.stages %}
-        <div class="col-md-3">
-          <div class="card bg-black border {% if stage.evidence_status == 'CONFIRMED_OBSERVATION' %}border-success{% elif stage.evidence_status == 'UNVERIFIED_HYPOTHESIS' %}border-warning{% else %}border-secondary{% endif %} h-100">
-            <div class="card-body p-3">
-              <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="badge bg-secondary" style="font-size:0.7rem;">Step {{ stage.step_number }}</span>
-                {% if stage.evidence_status == 'CONFIRMED_OBSERVATION' %}
-                <span class="badge bg-success" style="font-size:0.65rem;">CONFIRMED</span>
-                {% elif stage.evidence_status == 'UNVERIFIED_HYPOTHESIS' %}
-                <span class="badge bg-warning text-dark" style="font-size:0.65rem;">HYPOTHESIS</span>
-                {% else %}
-                <span class="badge bg-info" style="font-size:0.65rem;">POSSIBLE</span>
-                {% endif %}
+  <div class="fc-card-body p-3">
+    <!-- Stages Timeline Cards -->
+    <h6 class="text-muted small text-uppercase fw-bold mb-3">
+      <i class="bi bi-bezier2 me-1 text-primary"></i>Reconstructed Progression Stages:
+    </h6>
+    <div class="row g-3 mb-3">
+      {% for stage in pw.stages %}
+      <div class="col-md-3">
+        <div class="card h-100 border"
+          style="background: #FFFFFF; border-radius: 10px; border-color: {% if stage.evidence_status == 'CONFIRMED_OBSERVATION' %}#86EFAC{% elif stage.evidence_status == 'UNVERIFIED_HYPOTHESIS' %}#FDE68A{% else %}var(--fc-border){% endif %} !important; box-shadow: 0 1px 4px rgba(0,0,0,0.04);">
+          <div class="card-body p-3 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="badge" style="background: #F1F5F9; color: #475569; font-size: 0.7rem;">Step {{
+                stage.step_number }}</span>
+              {% if stage.evidence_status == 'CONFIRMED_OBSERVATION' %}
+              <span class="badge"
+                style="background: #DCFCE7; color: #15803D; font-size: 0.65rem; font-weight:600;">CONFIRMED</span>
+              {% elif stage.evidence_status == 'UNVERIFIED_HYPOTHESIS' %}
+              <span class="badge"
+                style="background: #FEF3C7; color: #D97706; font-size: 0.65rem; font-weight:600;">HYPOTHESIS</span>
+              {% else %}
+              <span class="badge"
+                style="background: #EAF1FF; color: var(--fc-primary); font-size: 0.65rem; font-weight:600;">POSSIBLE</span>
+              {% endif %}
+            </div>
+            <h6 class="fw-bold small mb-1" style="color: var(--fc-text);">{{ stage.title }}</h6>
+            <p class="text-muted mb-3" style="font-size: 0.78rem; line-height: 1.4;">{{ stage.description }}</p>
+            <div class="border-top pt-2 mt-auto" style="font-size: 0.72rem; border-color: var(--fc-border) !important;">
+              <div class="text-muted">Actor: <span class="fw-semibold" style="color: var(--fc-text);">{{ stage.actor
+                  }}</span></div>
+              <div class="text-muted">Time (UTC): <span class="font-mono text-dark">{{ stage.timestamp_utc }}</span>
               </div>
-              <h6 class="text-light fw-bold small mb-1">{{ stage.title }}</h6>
-              <p class="text-muted" style="font-size: 0.75rem;">{{ stage.description }}</p>
-              <div class="border-top border-secondary pt-2 mt-auto" style="font-size: 0.7rem;">
-                <div class="text-muted">Actor: <span class="text-light">{{ stage.actor }}</span></div>
-                <div class="text-muted">Time (UTC): <span class="text-warning font-mono">{{ stage.timestamp_utc }}</span></div>
-                <div class="text-muted">Evidence: <span class="text-info font-mono">{{ stage.evidence_id }}</span></div>
-              </div>
+              <div class="text-muted">Evidence: <span class="font-mono fw-bold" style="color: var(--fc-primary);">{{
+                  stage.evidence_id }}</span></div>
             </div>
           </div>
         </div>
-        {% endfor %}
       </div>
-
-      <!-- Missing Evidence & Gaps Box -->
-      {% if pw.missing_evidence %}
-      <div class="bg-black p-3 rounded border border-danger">
-        <h6 class="text-danger small fw-bold mb-2">
-          <i class="bi bi-exclamation-triangle-fill me-1"></i>Required Corroboration &amp; Missing Telemetry:
-        </h6>
-        <ul class="mb-0 text-muted small ps-3">
-          {% for gap in pw.missing_evidence %}
-          <li>{{ gap }}</li>
-          {% endfor %}
-        </ul>
-      </div>
-      {% endif %}
+      {% endfor %}
     </div>
-  </div>
-  {% endfor %}
-  {% else %}
-  <div class="card fc-card bg-dark border-secondary p-5 text-center text-muted">
-    <i class="bi bi-shield-check fs-1 text-success mb-2"></i>
-    <h5>No Data Exfiltration Pathways Reconstructed</h5>
-    <p class="small mb-0">The evidence items linked to this case do not exhibit unauthorized cloud link staging or suspicious external transfers.</p>
-  </div>
-  {% endif %}
 
+    <!-- Missing Evidence & Gaps Box -->
+    {% if pw.missing_evidence %}
+    <div class="p-3 rounded border" style="background: #FEF2F2; border-color: #FECACA !important;">
+      <h6 class="small fw-bold mb-2" style="color: #B91C1C;">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i>Required Corroboration &amp; Missing Telemetry:
+      </h6>
+      <ul class="mb-0 text-muted small ps-3">
+        {% for gap in pw.missing_evidence %}
+        <li style="color: #7F1D1D;">{{ gap }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
 </div>
+{% endfor %}
+{% else %}
+<div class="fc-card p-5 text-center text-muted">
+  <i class="bi bi-shield-check display-4 text-success mb-2"></i>
+  <h5 class="fw-bold text-dark">No Data Exfiltration Pathways Reconstructed</h5>
+  <p class="small text-muted mb-0">The evidence items linked to this case do not exhibit unauthorized cloud link staging
+    or suspicious external transfers.</p>
+</div>
+{% endif %}
 {% endblock %}

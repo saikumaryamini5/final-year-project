@@ -1,0 +1,18 @@
+
+# Additional ForensicChain exclusions
+__pycache__/
+*.py[cod]
+*.db
+*.db-shm
+*.db-wal
+*.bak
+instance/working_copies/
+tests/*.db
+.env.*
+!.env.example
+
+# Local project data
+.vscode/
+forensics_app/instance/
+forensics_app/synthetic/
+synthetic/

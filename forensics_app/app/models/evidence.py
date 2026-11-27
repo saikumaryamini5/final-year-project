@@ -44,7 +44,8 @@ class Evidence(db.Model):
         # Values: pending | verified | under_analysis | archived | flagged
     )
 
-    # Who uploaded this evidence item
+    # Who uploaded this evidence item & user ownership
+    owner_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     uploaded_by = db.Column(db.String(100), nullable=False)
 
     # Timestamps

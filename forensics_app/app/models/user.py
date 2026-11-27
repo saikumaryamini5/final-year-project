@@ -6,7 +6,7 @@ Phase 6 — Secure Deployment, Investigator Collaboration & Advanced Evidence Au
 import hashlib
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from werkzeug.security import generate_password_hash, check_password_hash
 from app import db
 
@@ -26,6 +26,19 @@ ALL_ROLES = [
     ROLE_FORENSIC_EXAMINER,
     ROLE_AUDITOR,
     ROLE_READ_ONLY_REVIEWER,
+]
+
+# Account Lifecycle States (Separate from Email Verification)
+ACCOUNT_STATUS_ACTIVE = "active"
+ACCOUNT_STATUS_PENDING_VERIFICATION = "pending_verification"
+ACCOUNT_STATUS_SUSPENDED = "suspended"
+ACCOUNT_STATUS_REJECTED = "rejected"
+
+ALL_ACCOUNT_STATUSES = [
+    ACCOUNT_STATUS_ACTIVE,
+    ACCOUNT_STATUS_PENDING_VERIFICATION,
+    ACCOUNT_STATUS_SUSPENDED,
+    ACCOUNT_STATUS_REJECTED,
 ]
 
 ROLE_PERMISSIONS = {
@@ -106,6 +119,28 @@ class User(db.Model):
     password_changed_at = db.Column(db.DateTime, nullable=True)
     session_token = db.Column(db.String(64), nullable=True)
 
+    # Phase 7.1: Two-Step Email Verification & Approval Workflow
+    email_verified = db.Column(db.Boolean, nullable=False, default=True)
+    pending_approval = db.Column(db.Boolean, nullable=False, default=False)
+    approved_by = db.Column(db.String(100), nullable=True)
+    approved_at = db.Column(db.DateTime, nullable=True)
+
+    # Account Lifecycle State (active | pending_verification | suspended | rejected)
+    status = db.Column(db.String(30), nullable=False, default=ACCOUNT_STATUS_ACTIVE)
+
+    @property
+    def lifecycle_status(self) -> str:
+        """Return clear human-readable lifecycle state."""
+        if self.status == ACCOUNT_STATUS_SUSPENDED or not self.is_active:
+            return "Suspended"
+        if self.status == ACCOUNT_STATUS_REJECTED:
+            return "Rejected"
+        if not self.email_verified or self.status == ACCOUNT_STATUS_PENDING_VERIFICATION:
+            return "Email Pending"
+        if self.role != ROLE_READ_ONLY_REVIEWER and self.pending_approval:
+            return "Approval Pending"
+        return "Active"
+
     # Relationships
     assignments = db.relationship("CaseAssignment", backref="user", lazy="dynamic", cascade="all, delete-orphan")
 
@@ -130,7 +165,7 @@ class User(db.Model):
         """
         Check whether user has access to a specific case.
         Administrators and Auditors have access to all cases.
-        Others must be creator, direct assignee, or in CaseAssignment.
+        Others must be creator, direct assignee, owner, or in CaseAssignment.
         """
         if self.is_active is False:
             return False
@@ -141,6 +176,8 @@ class User(db.Model):
         case = Investigation.query.filter_by(case_id=case_id).first()
         if not case:
             return False
+        if hasattr(case, "owner_id") and case.owner_id is not None and case.owner_id == self.id:
+            return True
         if case.created_by == self.username or case.assigned_to == self.username:
             return True
         if case.assigned_to == self.full_name:
@@ -149,6 +186,36 @@ class User(db.Model):
         # Check explicit assignments
         assigned = CaseAssignment.query.filter_by(case_id=case_id, user_id=self.id).first()
         return assigned is not None
+
+    def can_access_evidence(self, evidence_or_id) -> bool:
+        """
+        Check whether user has access to a specific evidence item.
+        Administrators and Auditors have access to all evidence.
+        Others must have access to the parent case or be the uploader/owner.
+        """
+        if self.is_active is False:
+            return False
+        if self.role in (ROLE_ADMINISTRATOR, ROLE_AUDITOR):
+            return True
+
+        from app.models.evidence import Evidence
+        if isinstance(evidence_or_id, Evidence):
+            evidence = evidence_or_id
+        else:
+            evidence = Evidence.query.filter_by(evidence_id=str(evidence_or_id)).first()
+
+        if not evidence:
+            return False
+
+        if hasattr(evidence, "owner_id") and evidence.owner_id is not None and evidence.owner_id == self.id:
+            return True
+        if evidence.uploaded_by == self.username or evidence.uploaded_by == self.full_name:
+            return True
+
+        if evidence.case_id:
+            return self.can_access_case(evidence.case_id)
+
+        return False
 
     def to_dict(self) -> dict:
         """Serialize user public attributes (NEVER exposes password hash)."""
@@ -164,6 +231,12 @@ class User(db.Model):
             "failed_login_attempts": self.failed_login_attempts,
             "must_change_password": self.must_change_password,
             "password_changed_at": self.password_changed_at.isoformat() if self.password_changed_at else None,
+            "email_verified": self.email_verified,
+            "pending_approval": self.pending_approval,
+            "approved_by": self.approved_by,
+            "approved_at": self.approved_at.isoformat() if self.approved_at else None,
+            "status": self.status,
+            "lifecycle_status": self.lifecycle_status,
         }
 
     def __repr__(self) -> str:
@@ -366,6 +439,7 @@ class ExportedReport(db.Model):
     __tablename__ = "exported_reports"
 
     report_id = db.Column(db.String(64), primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     case_id = db.Column(db.String(50), nullable=False, index=True)
     filename = db.Column(db.String(255), nullable=False)
     file_path = db.Column(db.String(512), nullable=False)
@@ -407,3 +481,127 @@ class ExportedReport(db.Model):
             "signer_identity": self.signer_identity,
             "blockchain_tip_hash": self.blockchain_tip_hash,
         }
+
+
+class OTPChallenge(db.Model):
+    """
+    Two-Step Verification & Email Verification OTP challenge ledger.
+    Stores cryptographically salted SHA-256 hashes of 6-digit OTP codes.
+    Plaintext OTPs are NEVER stored or persisted.
+    """
+    __tablename__ = "otp_challenges"
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    challenge_id = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    otp_hash = db.Column(db.String(128), nullable=False)
+    salt = db.Column(db.String(64), nullable=False)
+    purpose = db.Column(db.String(32), nullable=False, index=True)  # 'login', 'email_verification', 'registration', 'password_reset'
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    attempts = db.Column(db.Integer, nullable=False, default=0)
+    max_attempts = db.Column(db.Integer, nullable=False, default=5)
+    consumed_at = db.Column(db.DateTime, nullable=True)
+    ip_address = db.Column(db.String(50), nullable=True)
+
+    # Relationship back to User
+    user = db.relationship("User", backref=db.backref("otp_challenges", lazy="dynamic", cascade="all, delete-orphan"))
+
+    def set_otp(self, otp_code: str) -> None:
+        """Hash and salt the OTP code using SHA-256."""
+        import secrets
+        self.salt = secrets.token_hex(16)
+        payload = f"{self.salt}:{otp_code.strip()}"
+        self.otp_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    def verify_otp(self, otp_code: str) -> bool:
+        """
+        Verify the candidate OTP code against the salted hash.
+        Checks expiration, attempts limit, and consumed status.
+        Increments attempts count on failed match.
+        """
+        import secrets
+        if self.consumed_at is not None:
+            return False
+        if datetime.utcnow() > self.expires_at:
+            return False
+        if self.attempts >= self.max_attempts:
+            return False
+
+        payload = f"{self.salt}:{otp_code.strip()}"
+        computed_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+        if secrets.compare_digest(self.otp_hash, computed_hash):
+            return True
+
+        self.attempts += 1
+        return False
+
+    def is_valid(self) -> bool:
+        """Check if challenge is live, unconsumed, and has remaining attempts."""
+        return (
+            self.consumed_at is None
+            and datetime.utcnow() <= self.expires_at
+            and self.attempts < self.max_attempts
+        )
+
+    def to_dict(self) -> dict:
+        return {
+            "challenge_id": self.challenge_id,
+            "user_id": self.user_id,
+            "purpose": self.purpose,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "expires_at": self.expires_at.isoformat() if self.expires_at else None,
+            "attempts": self.attempts,
+            "max_attempts": self.max_attempts,
+            "consumed": self.consumed_at is not None,
+        }
+
+    def __repr__(self) -> str:
+        return f"<OTPChallenge {self.challenge_id} user={self.user_id} purpose={self.purpose} consumed={self.consumed_at is not None}>"
+
+
+class PasswordResetToken(db.Model):
+    """
+    Time-limited, single-use password reset tokens.
+    Stores cryptographically secure SHA-256 token hashes.
+    """
+    __tablename__ = "password_reset_tokens"
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    token_hash = db.Column(db.String(128), unique=True, nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    used_at = db.Column(db.DateTime, nullable=True)
+
+    # Relationship back to User
+    user = db.relationship("User", backref=db.backref("password_reset_tokens", lazy="dynamic", cascade="all, delete-orphan"))
+
+    @classmethod
+    def create_for_user(cls, user_id: int, expiry_minutes: int = 15):
+        """Generate a random 32-byte URL-safe token, hash it, and return (raw_token, token_obj)."""
+        import secrets
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+        expires_at = datetime.utcnow() + timedelta(minutes=expiry_minutes)
+        token_obj = cls(
+            token_hash=token_hash,
+            user_id=user_id,
+            expires_at=expires_at,
+        )
+        return raw_token, token_obj
+
+    def is_valid(self) -> bool:
+        return self.used_at is None and datetime.utcnow() <= self.expires_at
+
+    def to_dict(self) -> dict:
+        return {
+            "user_id": self.user_id,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "expires_at": self.expires_at.isoformat() if self.expires_at else None,
+            "used": self.used_at is not None,
+        }
+
+    def __repr__(self) -> str:
+        return f"<PasswordResetToken user={self.user_id} valid={self.is_valid()}>"

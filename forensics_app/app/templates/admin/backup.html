@@ -3,29 +3,36 @@
 {% block title %}Backup &amp; Disaster Recovery | ForensicChain{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
   <div>
-    <h4 class="text-light fw-bold mb-1"><i class="bi bi-cloud-arrow-down-fill text-warning me-2"></i>Backup &amp; Disaster Recovery Management</h4>
+    <h4 class="fw-bold mb-1" style="color: var(--fc-text);">
+      <i class="bi bi-cloud-arrow-down-fill text-primary me-2"></i>Backup &amp; Disaster Recovery Management
+    </h4>
     <p class="text-muted small mb-0">Cryptographically Hashed Backups &bull; Manifest Verification &bull; Safe Isolated Recovery</p>
   </div>
   <form method="POST" action="{{ url_for('admin.trigger_backup') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn btn-warning btn-sm text-dark fw-semibold">
+    <button type="submit" class="btn btn-primary btn-sm">
       <i class="bi bi-plus-circle-fill me-1"></i> Create Verified System Backup
     </button>
   </form>
 </div>
 
 <!-- Backups List -->
-<div class="card bg-dark border-secondary shadow-sm mb-4">
-  <div class="card-header bg-dark border-secondary py-2">
-    <span class="small fw-bold text-light"><i class="bi bi-archive-fill text-info me-2"></i>Available System Backups</span>
+<div class="fc-card mb-4">
+  <div class="fc-card-header d-flex justify-content-between align-items-center">
+    <span class="fc-card-title">
+      <i class="bi bi-archive-fill text-primary me-2"></i>Available System Backups
+    </span>
+    <span class="badge" style="background: var(--fc-secondary); color: var(--fc-primary); font-weight: 600;">
+      {{ backups | length }} Backups Available
+    </span>
   </div>
-  <div class="card-body p-0">
+  <div class="fc-card-body p-0">
     <div class="table-responsive">
-      <table class="table table-dark table-hover mb-0 align-middle">
+      <table class="table fc-table mb-0 align-middle">
         <thead>
-          <tr class="border-secondary text-secondary small text-uppercase">
+          <tr>
             <th class="ps-3">Backup ID / Directory</th>
             <th>Integrity Status</th>
             <th>Hashed Files</th>
@@ -35,24 +42,24 @@
         </thead>
         <tbody>
           {% for b in backups %}
-          <tr class="border-secondary">
+          <tr>
             <td class="ps-3">
-              <div class="fw-semibold text-light font-mono">{{ b.backup_id or b.dir_name }}</div>
+              <div class="fw-semibold font-mono" style="color: var(--fc-primary);">{{ b.backup_id or b.dir_name }}</div>
               <small class="text-muted font-mono" style="font-size:0.75rem;">{{ b.path }}</small>
             </td>
             <td>
               {% if b.is_valid %}
-                <span class="badge bg-success"><i class="bi bi-check-circle-fill me-1"></i>VERIFIED INTACT</span>
+                <span class="badge" style="background: #DCFCE7; color: #15803D; font-weight:600;"><i class="bi bi-check-circle-fill me-1"></i>VERIFIED INTACT</span>
               {% else %}
-                <span class="badge bg-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i>INTEGRITY FAILED</span>
+                <span class="badge" style="background: #FEE2E2; color: #DC2626; font-weight:600;"><i class="bi bi-exclamation-triangle-fill me-1"></i>INTEGRITY FAILED</span>
               {% endif %}
             </td>
             <td>
-              <span class="font-mono text-light">{{ b.files_checked }} files</span>
+              <span class="font-mono text-dark">{{ b.files_checked }} files</span>
             </td>
             <td>
               {% if b.errors %}
-                <span class="small text-danger">{{ b.errors | join(', ') }}</span>
+                <span class="small text-danger fw-semibold">{{ b.errors | join(', ') }}</span>
               {% else %}
                 <span class="small text-muted">&mdash;</span>
               {% endif %}
@@ -62,36 +69,36 @@
                 <form method="POST" action="{{ url_for('admin.trigger_verify_backup') }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <input type="hidden" name="dir_name" value="{{ b.dir_name }}">
-                  <button type="submit" class="btn btn-outline-info btn-sm py-0 px-2" title="Re-Verify SHA-256 Hashes">
-                    <i class="bi bi-shield-check"></i> Verify
+                  <button type="submit" class="btn btn-outline-primary btn-sm py-1 px-2" title="Re-Verify SHA-256 Hashes">
+                    <i class="bi bi-shield-check me-1"></i>Verify
                   </button>
                 </form>
 
-                <button class="btn btn-outline-danger btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#restoreModal{{ loop.index }}" title="Restore to Isolated Staging">
-                  <i class="bi bi-arrow-counterclockwise"></i> Restore
+                <button class="btn btn-outline-danger btn-sm py-1 px-2" data-bs-toggle="modal" data-bs-target="#restoreModal{{ loop.index }}" title="Restore to Isolated Staging">
+                  <i class="bi bi-arrow-counterclockwise me-1"></i>Restore
                 </button>
               </div>
 
               <!-- Restore Modal -->
               <div class="modal fade" id="restoreModal{{ loop.index }}" tabindex="-1">
                 <div class="modal-dialog">
-                  <div class="modal-content bg-dark border-secondary">
-                    <div class="modal-header border-secondary">
-                      <h5 class="modal-title text-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Recovery Action</h5>
-                      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                  <div class="modal-content" style="border-radius: 14px; border: 1px solid var(--fc-border); box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
+                    <div class="modal-header" style="background: #FEF2F2; border-bottom: 1px solid #FECACA;">
+                      <h6 class="modal-title text-danger fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Recovery Action</h6>
+                      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <form method="POST" action="{{ url_for('admin.trigger_restore_backup') }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                       <input type="hidden" name="dir_name" value="{{ b.dir_name }}">
-                      <div class="modal-body text-start">
-                        <div class="alert alert-warning small">
+                      <div class="modal-body text-start p-4">
+                        <div class="alert alert-warning small mb-3" style="background: #FFFBEB; border-color: #FDE68A;">
                           <i class="bi bi-shield-exclamation me-1"></i>
                           <b>Forensic Safety Policy:</b> Recovery will validate database integrity and extract evidence files into an <b>isolated staging directory</b>. Live production data is protected against accidental overwrites.
                         </div>
-                        <p class="small text-light">To confirm recovery for <b>{{ b.backup_id }}</b>, type <code>YES</code> below:</p>
-                        <input type="text" name="confirm_restore" class="form-control form-control-sm bg-black border-danger text-light font-mono" required placeholder="Type YES to confirm">
+                        <p class="small text-muted mb-2">To confirm recovery for <b>{{ b.backup_id }}</b>, type <code>YES</code> below:</p>
+                        <input type="text" name="confirm_restore" class="form-control form-control-sm font-mono" required placeholder="Type YES to confirm">
                       </div>
-                      <div class="modal-footer border-secondary">
+                      <div class="modal-footer" style="background: #F8FAFC; border-top: 1px solid var(--fc-border);">
                         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
                         <button type="submit" class="btn btn-danger btn-sm fw-semibold">Execute Staged Recovery</button>
                       </div>
@@ -103,7 +110,12 @@
             </td>
           </tr>
           {% else %}
-          <tr><td colspan="5" class="text-center py-4 text-muted">No backups found in instance/backups directory.</td></tr>
+          <tr>
+            <td colspan="5" class="text-center py-5 text-muted">
+              <i class="bi bi-archive display-6 d-block mb-2 text-muted opacity-50"></i>
+              No backups found in <code>instance/backups</code> directory.
+            </td>
+          </tr>
           {% endfor %}
         </tbody>
       </table>
@@ -112,27 +124,29 @@
 </div>
 
 <!-- Recovery Instructions & Safety Card -->
-<div class="card bg-dark border-secondary">
-  <div class="card-header bg-dark border-secondary py-2">
-    <span class="small fw-bold text-light"><i class="bi bi-book-fill text-warning me-2"></i>Disaster Recovery &amp; Evidence Safety Rules</span>
+<div class="fc-card">
+  <div class="fc-card-header">
+    <span class="fc-card-title">
+      <i class="bi bi-shield-lock-fill text-primary me-2"></i>Disaster Recovery &amp; Evidence Safety Rules
+    </span>
   </div>
-  <div class="card-body small text-muted">
-    <div class="row">
-      <div class="col-md-6 border-end border-secondary">
-        <h6 class="text-light fw-bold mb-2">Cryptographic Backup Guarantee:</h6>
+  <div class="fc-card-body p-4 small text-muted">
+    <div class="row g-4">
+      <div class="col-md-6 border-end" style="border-color: var(--fc-border) !important;">
+        <h6 class="fw-bold mb-2" style="color: var(--fc-text);">Cryptographic Backup Guarantee:</h6>
         <ul class="mb-0 ps-3">
-          <li>Every backup produces an immutable <code>manifest.json</code> with individual SHA-256 digests.</li>
-          <li>A cumulative <b>Manifest Hash</b> links all backup files together into an integrity anchor.</li>
-          <li>Database tables, uploads storage, and sanitized configuration are archived together.</li>
+          <li class="mb-1">Every backup produces an immutable <code>manifest.json</code> with individual SHA-256 digests.</li>
+          <li class="mb-1">A cumulative <b>Manifest Hash</b> links all backup files together into an integrity anchor.</li>
+          <li class="mb-1">Database tables, uploads storage, and sanitized configuration are archived together.</li>
           <li>Sensitive secrets and private keys are strictly excluded from configuration exports.</li>
         </ul>
       </div>
       <div class="col-md-6">
-        <h6 class="text-light fw-bold mb-2">Safe Recovery Protocol:</h6>
+        <h6 class="fw-bold mb-2" style="color: var(--fc-text);">Safe Recovery Protocol:</h6>
         <ul class="mb-0 ps-3">
-          <li>Destructive restore actions require explicit administrator keyword confirmation.</li>
-          <li>Restoration first validates all SHA-256 hashes against the manifest.</li>
-          <li>Restored SQLite database is verified with <code>PRAGMA integrity_check</code>.</li>
+          <li class="mb-1">Destructive restore actions require explicit administrator keyword confirmation.</li>
+          <li class="mb-1">Restoration first validates all SHA-256 hashes against the manifest.</li>
+          <li class="mb-1">Restored SQLite database is verified with <code>PRAGMA integrity_check</code>.</li>
           <li>Original live evidence files are preserved byte-for-byte; recovery is staged in isolated storage.</li>
         </ul>
       </div>

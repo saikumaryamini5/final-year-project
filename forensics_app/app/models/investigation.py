@@ -30,7 +30,13 @@ class Investigation(db.Model):
     # Severity level: low | medium | high | critical
     severity = db.Column(db.String(20), nullable=False, default="medium")
 
-    # Personnel
+    # Scope & Methodology
+    objective = db.Column(db.Text, nullable=True)
+    investigation_type = db.Column(db.String(100), nullable=True, default="Insider Threat")
+    processing_status = db.Column(db.String(50), nullable=False, default="Created")
+
+    # Ownership & Personnel
+    owner_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     assigned_to = db.Column(db.String(100), nullable=True)
     created_by = db.Column(db.String(100), nullable=False)
 
@@ -108,8 +114,12 @@ class Investigation(db.Model):
             "case_id": self.case_id,
             "title": self.title,
             "description": self.description,
+            "objective": self.objective,
+            "investigation_type": self.investigation_type,
+            "processing_status": self.processing_status,
             "status": self.status,
             "severity": self.severity,
+            "owner_id": self.owner_id,
             "assigned_to": self.assigned_to,
             "created_by": self.created_by,
             "created_at": self.created_at.isoformat(),
@@ -159,6 +169,7 @@ class InvestigationFinding(db.Model):
     __tablename__ = "investigation_findings"
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    finding_id = db.Column(db.String(50), nullable=True, index=True)
     case_id = db.Column(db.String(50), db.ForeignKey("investigations.case_id"), nullable=False, index=True)
     evidence_id = db.Column(db.String(50), nullable=True, index=True)
     title = db.Column(db.String(255), nullable=False)
@@ -167,8 +178,12 @@ class InvestigationFinding(db.Model):
     category = db.Column(db.String(100), nullable=False, default="general")
     supporting_records = db.Column(db.Text, nullable=True)  # JSON serialized list of supporting quotes/metadata
     status = db.Column(db.String(50), default="open")  # open | verified | dismissed
-    # Phase 6: Finding classification: observed_fact | analytical_interpretation | hypothesis | pending_verification
+    # Finding classification: observed_fact | suspicious_indicator | correlation | hypothesis | unverified_information | limitation
     finding_type = db.Column(db.String(50), nullable=False, default="observed_fact")
+    analysis_method = db.Column(db.String(100), nullable=True, default="Rule-based heuristic & artifact extraction")
+    confidence_level = db.Column(db.String(20), nullable=True, default="HIGH")  # HIGH | MEDIUM | LOW
+    limitations = db.Column(db.Text, nullable=True)
+    timestamp_ref = db.Column(db.String(50), nullable=True)
     created_by = db.Column(db.String(100), nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
@@ -192,6 +207,7 @@ class InvestigationFinding(db.Model):
     def to_dict(self) -> dict:
         return {
             "id": self.id,
+            "finding_id": self.finding_id or f"FND-{self.id:03d}",
             "case_id": self.case_id,
             "evidence_id": self.evidence_id,
             "title": self.title,
@@ -201,6 +217,10 @@ class InvestigationFinding(db.Model):
             "supporting_records": self.get_supporting_records_list(),
             "status": self.status,
             "finding_type": self.finding_type,
+            "analysis_method": self.analysis_method,
+            "confidence_level": self.confidence_level,
+            "limitations": self.limitations,
+            "timestamp_ref": self.timestamp_ref,
             "created_by": self.created_by,
             "created_at": self.created_at.isoformat(),
         }

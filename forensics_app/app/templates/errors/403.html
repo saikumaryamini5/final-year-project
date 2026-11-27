@@ -4,28 +4,36 @@
 
 {% block content %}
 <div class="row justify-content-center pt-5">
-  <div class="col-md-6 text-center">
-    <div class="p-4 bg-dark border border-danger rounded shadow-lg">
-      <i class="bi bi-shield-x fs-1 text-danger"></i>
-      <h3 class="text-light fw-bold mt-2">403 &mdash; Access Denied</h3>
-      <p class="text-muted">
-        Your current role does not have authorization to view this resource or perform this action.
+  <div class="col-md-6 col-lg-5 text-center">
+    <div class="fc-card p-5">
+      <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 64px; height: 64px; background: #FEE2E2; color: #DC2626; font-size: 2rem;">
+        <i class="bi bi-shield-x"></i>
+      </div>
+      <h4 class="fw-bold mb-2" style="color: var(--fc-text);">403 &mdash; Access Denied</h4>
+      <p class="text-muted small mb-3">
+        Your current role does not have authorization to view this resource or perform this forensic operation.
       </p>
 
       {% if permission %}
-      <div class="alert alert-secondary py-2 small font-mono">
-        Required Permission: <b>{{ permission }}</b>
+      <div class="alert alert-light border py-2 small font-mono text-muted mb-2" style="background: #F8FAFC;">
+        Required Permission: <b class="text-dark">{{ permission }}</b>
       </div>
       {% endif %}
 
       {% if case_id %}
-      <div class="alert alert-secondary py-2 small font-mono">
-        Unauthorized Case Access: <b>{{ case_id }}</b>
+      <div class="alert alert-light border py-2 small font-mono text-muted mb-3" style="background: #F8FAFC;">
+        Unauthorized Case Access: <b class="text-dark">{{ case_id }}</b>
+      </div>
+      {% endif %}
+
+      {% if evidence_id %}
+      <div class="alert alert-light border py-2 small font-mono text-muted mb-3" style="background: #F8FAFC;">
+        Unauthorized Evidence Access: <b class="text-dark">{{ evidence_id }}</b>
       </div>
       {% endif %}
 
       <div class="mt-4 d-flex justify-content-center gap-2">
-        <a href="{{ url_for('main.dashboard') }}" class="btn btn-warning btn-sm text-dark fw-semibold">
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-primary btn-sm">
           <i class="bi bi-house-door-fill me-1"></i> Return to Dashboard
         </a>
         <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-secondary btn-sm">

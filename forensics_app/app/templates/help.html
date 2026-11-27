@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+
+{% block title %}User Guide &amp; Operational Manual | ForensicChain{% endblock %}
+
+{% block page_icon %}<i class="bi bi-question-circle-fill text-primary"></i>{% endblock %}
+
+{% block breadcrumb %}
+<div class="fc-breadcrumb">
+  <a href="{{ url_for('main.dashboard') }}"><i class="bi bi-house-door me-1"></i>Home</a>
+  <i class="bi bi-chevron-right small text-muted"></i>
+  <span class="active">Help &amp; User Guide</span>
+</div>
+{% endblock %}
+
+{% block page_actions %}
+<div class="d-flex align-items-center gap-2">
+  <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-grid-fill me-1"></i>Open Dashboard
+  </a>
+  <a href="{{ url_for('evidence.upload') }}" class="btn btn-primary btn-sm">
+    <i class="bi bi-cloud-arrow-up-fill me-1"></i>Ingest Evidence
+  </a>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<!-- HERO BANNER -->
+<div class="card mb-4 border-0" style="background: linear-gradient(135deg, #F0EFFF 0%, #FFFFFF 100%); border: 1px solid rgba(91, 80, 245, 0.2) !important;">
+  <div class="card-body p-4">
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <span class="badge bg-primary text-white fw-bold">FORENSIC MANUAL</span>
+      <span class="badge bg-light text-primary border">12 Comprehensive Modules</span>
+    </div>
+    <h3 class="fw-bold text-dark mb-1">ForensicChain Investigator Operational Guide &amp; User Manual</h3>
+    <p class="text-muted mb-0" style="max-width: 780px;">
+      Step-by-step guidance for account onboarding, two-step verification, case management, evidence acquisition, cryptographic SHA-256 baseline verification, and blockchain-sealed custody logging.
+    </p>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Table of Contents Sticky Sidebar -->
+  <div class="col-lg-3">
+    <div class="card position-sticky" style="top: 80px;">
+      <div class="card-header">
+        <span class="fw-bold small text-uppercase text-muted tracking-wide">
+          <i class="bi bi-list-nested text-primary me-2"></i>Guide Navigation
+        </span>
+      </div>
+      <div class="list-group list-group-flush small">
+        <a href="#sec-register" class="list-group-item list-group-item-action py-2">1. How to Register an Account</a>
+        <a href="#sec-verify" class="list-group-item list-group-item-action py-2">2. How Email OTP Verification Works</a>
+        <a href="#sec-login" class="list-group-item list-group-item-action py-2">3. How to Log In Using Password &amp; Two-Step OTP</a>
+        <a href="#sec-cases" class="list-group-item list-group-item-action py-2">4. Creating a Case</a>
+        <a href="#sec-upload" class="list-group-item list-group-item-action py-2">5. Uploading &amp; Preserving Digital Evidence</a>
+        <a href="#sec-chat" class="list-group-item list-group-item-action py-2">6. Chat Forensic Workspace</a>
+        <a href="#sec-hashes" class="list-group-item list-group-item-action py-2">7. SHA-256 Hash Verification</a>
+        <a href="#sec-custody" class="list-group-item list-group-item-action py-2">8. Chain of Custody</a>
+        <a href="#sec-blockchain" class="list-group-item list-group-item-action py-2">9. Cryptographic Ledger Verification</a>
+        <a href="#sec-reports" class="list-group-item list-group-item-action py-2">10. Exporting &amp; Digitally Signing Reports</a>
+        <a href="#sec-logout" class="list-group-item list-group-item-action py-2">11. Secure Session Termination &amp; Logout</a>
+        <a href="#sec-admin" class="list-group-item list-group-item-action py-2">12. Administrator Operations</a>
+        <a href="#sec-cli" class="list-group-item list-group-item-action py-2">13. Admin CLI Utility</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Content Modules -->
+  <div class="col-lg-9">
+
+    <!-- 1. Registration -->
+    <div class="card mb-4" id="sec-register">
+      <div class="card-header">
+        <span class="fw-bold text-dark"><i class="bi bi-person-plus text-primary me-2"></i>1. How to Register an Account</span>
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted small">
+          Navigate to <code>/auth/register</code> and provide your legal examiner name, username, official email address, and a strong password conforming to NIST 800-63B standards (at least 10 characters, upper/lowercase, numbers, and symbols).
+        </p>
+        <div class="bg-light p-3 rounded-3 border small">
+          <strong class="text-dark d-block mb-1">Account Role Assignment:</strong>
+          <span class="text-muted">Public self-service accounts automatically start in the <strong>Read-Only Reviewer</strong> role to enforce least-privilege principles.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Email OTP -->
+    <div class="card mb-4" id="sec-verify">
+      <div class="card-header">
+        <span class="fw-bold text-dark"><i class="bi bi-envelope-check text-success me-2"></i>2. How Email OTP Verification Works</span>
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted small">
+          Upon registration, a 6-digit numeric OTP code is generated and dispatched to your email address. Enter the code on the verification screen (valid for 5 minutes).
+        </p>
+        <div class="bg-light p-3 rounded-3 border small">
+          <strong class="text-success d-block mb-1"><i class="bi bi-check-circle-fill me-1"></i>Automatic Account Activation:</strong>
+          <span class="text-muted">Once your email OTP is verified, your account immediately transitions to <strong>Active</strong>. Read-Only Reviewers never require administrator approval.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Two-Step Login -->
+    <div class="card mb-4" id="sec-login">
+      <div class="card-header">
+        <span class="fw-bold text-dark"><i class="bi bi-shield-lock text-primary me-2"></i>3. How to Log In Using Password &amp; Two-Step OTP</span>
+      </div>
+      <div class="card-body p-4">
+        <ol class="text-muted small mb-0 ps-3">
+          <li class="mb-2">Enter your username or email address and password at <code>/auth/login</code>.</li>
+          <li class="mb-2">The system verifies password hash using PBKDF2/SHA-256 with per-user salt.</li>
+          <li class="mb-2">A single-use 6-digit login OTP challenge is dispatched to your email.</li>
+          <li>Enter the code to establish an authenticated, session-fixation-resistant session.</li>
+        </ol>
+      </div>
+    </div>
+
+    <!-- 4. Creating a Case -->
+    <div class="card mb-4" id="sec-cases">
+      <div class="card-header">
+        <span class="fw-bold text-dark"><i class="bi bi-briefcase text-primary me-2"></i>4. Creating an Investigation Case</span>
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted small">
+          Open <strong>Cases</strong> (<code>/investigation/cases</code>) and click <strong>New Investigation Case</strong>. Assign a unique Case ID (e.g. <code>CASE-2024-INS-004</code>), title, severity (Low, Medium, High, Critical), and initial scope narrative.
+        </p>
+      </div>
+    </div>
+
+    <!-- 5. Uploading Evidence -->
+    <div class="card mb-4" id="sec-upload">
+      <div class="card-header">
+        <span class="fw-bold text-dark"><i class="bi bi-cloud-upload text-primary me-2"></i>5. Uploading &amp; Preserving Digital Evidence</span>
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted small">
+          Navigate to <code>/evidence/upload</code>. Use the drag-and-drop zone to ingest communication exports (.json, .txt, .eml, .csv, .pcap). The system computes the stream-based SHA-256 hash immediately before persisting to disk in read-only mode.
+        </p>
+      </div>
+    </div>
+
+    <!-- 6. Chat Forensic Workspace -->
+    <div class="card mb-4" id="sec-chat">
+      <div class="card-header">
+        <span class="fw-bold text-dark"><i class="bi bi-chat-dots text-primary me-2"></i>6. Corporate Forensic Verification Workspace</span>
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted small">
+          Open <strong>Chat Forensic Analysis</strong> (<code>/analysis/</code>). Use the 3-column layout: select a case in Column 1, inspect extracted messaging bubbles and attachment indicators in Column 2, and monitor real-time blockchain sealing checkpoints in Column 3.
+        </p>
+      </div>
+    </div>
+
+    <!-- 7. SHA-256 Hashes -->
+    <div class="card mb-4" id="sec-hashes">
+      <div class="card-header">
+        <span class="fw-bold text-dark"><i class="bi bi-shield-check text-success me-2"></i>7. SHA-256 Hash Verification</span>
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted small">
+          On any evidence detail page (<code>/evidence/&lt;id&gt;</code>), click <strong>Verify Integrity</strong>. The system re-reads the physical evidence file from disk, computes a fresh SHA-256 digest, and compares it against the ingestion baseline.
+        </p>
+      </div>
+    </div>
+
+    <!-- 8. Chain of Custody -->
+    <div class="card mb-4" id="sec-custody">
+      <div class="card-header">
+        <span class="fw-bold text-dark"><i class="bi bi-link-45deg text-primary me-2"></i>8. Chain of Custody &amp; 4-Stage Lifecycle</span>
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted small mb-3">
+          Every evidence lifecycle transition passes through 4 connected stages:
+        </p>
+        <div class="row g-2 text-center small">
+          <div class="col-sm-3"><div class="p-2 bg-light rounded border"><strong>Stage 1</strong><br>Chat Extracted</div></div>
+          <div class="col-sm-3"><div class="p-2 bg-light rounded border"><strong>Stage 2</strong><br>SHA-256 Hashed</div></div>
+          <div class="col-sm-3"><div class="p-2 bg-light rounded border"><strong>Stage 3</strong><br>Locked in Blockchain</div></div>
+          <div class="col-sm-3"><div class="p-2 bg-light rounded border"><strong>Stage 4</strong><br>Report Ready</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 9. Blockchain Seals -->
+    <div class="card mb-4" id="sec-blockchain">
+      <div class="card-header">
+        <span class="fw-bold text-dark"><i class="bi bi-boxes text-primary me-2"></i>9. Cryptographic Ledger Verification</span>
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted small">
+          Visit <code>/blockchain/</code> to inspect the full cryptographic ledger. Each block stores its index, timestamp, action, actor, previous hash, and block hash. Click <strong>Execute Integrity Verification</strong> to validate the backward hash continuity across the entire ledger.
+        </p>
+      </div>
+    </div>
+
+    <!-- 10. Reports -->
+    <div class="card mb-4" id="sec-reports">
+      <div class="card-header">
+        <span class="fw-bold text-dark"><i class="bi bi-file-earmark-pdf text-danger me-2"></i>10. Exporting &amp; Digitally Signing Reports</span>
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted small">
+          Download certified forensic reports in PDF format from <code>/reports/</code>. Reports incorporate RSA-2048 PKCS#1 v1.5 digital signatures and can be independently verified at <code>/reports/verify</code>.
+        </p>
+      </div>
+    </div>
+
+    <!-- 11. Logout & Termination -->
+    <div class="card mb-4" id="sec-logout">
+      <div class="card-header">
+        <span class="fw-bold text-dark"><i class="bi bi-box-arrow-right text-warning me-2"></i>11. Secure Session Termination &amp; Logout</span>
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted small">
+          Investigator sessions can be securely terminated at any time by selecting <strong>Sign Out</strong> from the user profile dropdown or visiting <code>/auth/logout</code>. The server immediately clears session tokens, flushes temporary cache items, and records a signed logout audit event.
+        </p>
+      </div>
+    </div>
+
+    <!-- 12. Admin Operations -->
+    <div class="card mb-4" id="sec-admin">
+      <div class="card-header">
+        <span class="fw-bold text-dark"><i class="bi bi-people text-primary me-2"></i>12. Administrator Operations &amp; RBAC Control</span>
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted small">
+          Administrators can manage users (<code>/auth/users</code>), elevate reviewer roles to Forensic Examiner or Lead Investigator, update investigator email addresses with automated challenge re-dispatch, unlock rate-limited accounts, and review centralized audit logs.
+        </p>
+      </div>
+    </div>
+
+    <!-- 13. CLI Utility -->
+    <div class="card mb-4" id="sec-cli">
+      <div class="card-header">
+        <span class="fw-bold text-dark"><i class="bi bi-terminal text-primary me-2"></i>13. Administrator CLI Management Utility</span>
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted small mb-2">
+          ForensicChain includes an offline recovery script (<code>manage_admin.py</code>) for offline provisioning:
+        </p>
+        <pre class="bg-light p-3 rounded-3 border font-mono small text-dark mb-0"><code># List existing accounts
+python manage_admin.py --list
+
+# Update investigator email safely
+python manage_admin.py --update-email investigator_alice --new-email alice.investigations@corporate.com
+
+# Create or reset administrator account
+python manage_admin.py --username admin --email admin@forensicchain.org --password "SuperSecretPass123!"</code></pre>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+{% endblock %}

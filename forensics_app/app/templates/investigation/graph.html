@@ -8,22 +8,25 @@
 <style>
   #network-container {
     height: 650px;
-    background-color: #0b1120;
-    border: 1px solid #334155;
-    border-radius: 8px;
+    background-color: #FFFFFF;
+    border: 1px solid var(--fc-border);
+    border-radius: 14px;
     position: relative;
+    box-shadow: 0 4px 18px rgba(91, 80, 245, 0.05);
+    overflow: hidden;
   }
   .graph-legend-badge {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 3px 8px;
-    border-radius: 4px;
+    padding: 4px 10px;
+    border-radius: 6px;
     font-size: 0.75rem;
     margin: 2px;
-    background-color: #1e293b;
-    border: 1px solid #475569;
-    color: #e2e8f0;
+    background-color: #F8FAFC;
+    border: 1px solid var(--fc-border);
+    color: var(--fc-text);
+    font-weight: 500;
   }
   .legend-dot {
     width: 10px;
@@ -35,137 +38,134 @@
     position: absolute;
     right: 15px;
     top: 15px;
-    width: 320px;
+    width: 330px;
     max-height: 90%;
     overflow-y: auto;
-    background: rgba(15, 23, 42, 0.95);
-    border: 1px solid #38bdf8;
-    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.98);
+    border: 1px solid var(--fc-border);
+    border-radius: 12px;
     z-index: 10;
-    padding: 15px;
+    padding: 16px;
     display: none;
-    backdrop-filter: blur(6px);
+    box-shadow: 0 10px 25px rgba(16, 22, 51, 0.12);
+    backdrop-filter: blur(8px);
   }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-4 py-3">
-
-  <!-- Breadcrumbs & Header -->
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-      <nav aria-label="breadcrumb">
-        <ol class="breadcrumb mb-1">
-          <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-warning text-decoration-none">Home</a></li>
-          <li class="breadcrumb-item"><a href="{{ url_for('investigation.dashboard') }}" class="text-warning text-decoration-none">Investigation</a></li>
-          <li class="breadcrumb-item active text-light" aria-current="page">Relationship Graph</li>
-        </ol>
-      </nav>
-      <h2 class="text-light fw-bold mb-0">
-        <i class="bi bi-diagram-3-fill text-info me-2"></i>Interactive Forensic Relationship Graph
-      </h2>
-      <p class="text-muted small mb-0">
-        Entity Linkage across Employees, Social Messaging, Files, URLs, Cases, and Blockchain Ledger Blocks
-      </p>
-    </div>
-    <div class="d-flex gap-2">
-      <button class="btn btn-outline-warning btn-sm" id="snapshotLedgerBtn">
-        <i class="bi bi-shield-lock-fill me-1"></i>Seal Snapshot in Ledger
-      </button>
-      <button class="btn btn-outline-light btn-sm" id="fitGraphBtn">
-        <i class="bi bi-arrows-fullscreen me-1"></i>Fit View
-      </button>
-    </div>
+<!-- Breadcrumbs & Header -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-1">
+        <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-decoration-none" style="color: var(--fc-primary);">Home</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('investigation.dashboard') }}" class="text-decoration-none" style="color: var(--fc-primary);">Investigation</a></li>
+        <li class="breadcrumb-item active text-muted" aria-current="page">Relationship Graph</li>
+      </ol>
+    </nav>
+    <h4 class="fw-bold mb-1" style="color: var(--fc-text);">
+      <i class="bi bi-diagram-3-fill text-primary me-2"></i>Interactive Forensic Relationship Graph
+    </h4>
+    <p class="text-muted small mb-0">
+      Entity Linkage across Employees, Social Messaging, Files, URLs, Cases, and Blockchain Ledger Blocks
+    </p>
   </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-outline-warning btn-sm" id="snapshotLedgerBtn">
+      <i class="bi bi-shield-lock-fill me-1"></i>Seal Snapshot in Ledger
+    </button>
+    <button class="btn btn-outline-secondary btn-sm" id="fitGraphBtn">
+      <i class="bi bi-arrows-fullscreen me-1"></i>Fit View
+    </button>
+  </div>
+</div>
 
-  <!-- Filter & Controls Toolbar -->
-  <div class="card fc-card bg-dark border-secondary mb-3">
-    <div class="card-body py-2">
-      <div class="row g-2 align-items-center">
-        <!-- Case Selector -->
-        <div class="col-md-3">
-          <label class="form-label text-muted small fw-semibold mb-0 me-1">Scope Case:</label>
-          <select id="caseSelector" class="form-select form-select-sm bg-secondary text-light border-0">
-            {% for c in cases %}
-            <option value="{{ c.case_id }}" {% if selected_case == c.case_id %}selected{% endif %}>
-              {{ c.case_id }} - {{ c.title[:24] }}…
-            </option>
-            {% endfor %}
-          </select>
-        </div>
+<!-- Filter & Controls Toolbar -->
+<div class="fc-card mb-3">
+  <div class="fc-card-body py-2">
+    <div class="row g-2 align-items-center">
+      <!-- Case Selector -->
+      <div class="col-md-3">
+        <label class="form-label text-muted small fw-semibold mb-0 me-1">Scope Case:</label>
+        <select id="caseSelector" class="form-select form-select-sm">
+          {% for c in cases %}
+          <option value="{{ c.case_id }}" {% if selected_case == c.case_id %}selected{% endif %}>
+            {{ c.case_id }} - {{ c.title[:24] }}…
+          </option>
+          {% endfor %}
+        </select>
+      </div>
 
-        <!-- Entity Type Filter -->
-        <div class="col-md-3">
-          <label class="form-label text-muted small fw-semibold mb-0 me-1">Entity Type:</label>
-          <select id="entityFilter" class="form-select form-select-sm bg-secondary text-light border-0">
-            <option value="">All Entity Types</option>
-            <option value="employee">Employees & Accounts</option>
-            <option value="external_contact">External Contacts</option>
-            <option value="file">Files & Staged Assets</option>
-            <option value="url">URLs & Cloud Services</option>
-            <option value="platform">Messaging Platforms</option>
-            <option value="block">Blockchain Blocks</option>
-          </select>
-        </div>
+      <!-- Entity Type Filter -->
+      <div class="col-md-3">
+        <label class="form-label text-muted small fw-semibold mb-0 me-1">Entity Type:</label>
+        <select id="entityFilter" class="form-select form-select-sm">
+          <option value="">All Entity Types</option>
+          <option value="employee">Employees &amp; Accounts</option>
+          <option value="external_contact">External Contacts</option>
+          <option value="file">Files &amp; Staged Assets</option>
+          <option value="url">URLs &amp; Cloud Services</option>
+          <option value="platform">Messaging Platforms</option>
+          <option value="block">Blockchain Blocks</option>
+        </select>
+      </div>
 
-        <!-- Risk Level Filter -->
-        <div class="col-md-3">
-          <label class="form-label text-muted small fw-semibold mb-0 me-1">Risk Filter:</label>
-          <select id="riskFilter" class="form-select form-select-sm bg-secondary text-light border-0">
-            <option value="">All Risk Tiers</option>
-            <option value="CRITICAL">Critical Risk Only</option>
-            <option value="HIGH,CRITICAL">High & Critical</option>
-            <option value="MEDIUM,HIGH,CRITICAL">Medium, High & Critical</option>
-          </select>
-        </div>
+      <!-- Risk Level Filter -->
+      <div class="col-md-3">
+        <label class="form-label text-muted small fw-semibold mb-0 me-1">Risk Filter:</label>
+        <select id="riskFilter" class="form-select form-select-sm">
+          <option value="">All Risk Tiers</option>
+          <option value="CRITICAL">Critical Risk Only</option>
+          <option value="HIGH,CRITICAL">High &amp; Critical</option>
+          <option value="MEDIUM,HIGH,CRITICAL">Medium, High &amp; Critical</option>
+        </select>
+      </div>
 
-        <!-- Physics Toggle -->
-        <div class="col-md-3 text-end">
-          <div class="form-check form-switch d-inline-block text-muted small me-2">
-            <input class="form-check-input" type="checkbox" id="physicsToggle" checked />
-            <label class="form-check-label text-light" for="physicsToggle">Physics Stabilization</label>
-          </div>
-          <button class="btn btn-sm btn-primary" id="refreshGraphBtn">
-            <i class="bi bi-arrow-repeat me-1"></i>Update
-          </button>
+      <!-- Physics Toggle & Update -->
+      <div class="col-md-3 text-end d-flex align-items-center justify-content-end gap-3">
+        <div class="form-check form-switch d-inline-block text-muted small mb-0">
+          <input class="form-check-input" type="checkbox" id="physicsToggle" checked />
+          <label class="form-check-label" for="physicsToggle" style="color: var(--fc-text);">Physics</label>
         </div>
+        <button class="btn btn-sm btn-primary" id="refreshGraphBtn">
+          <i class="bi bi-arrow-repeat me-1"></i>Update
+        </button>
       </div>
     </div>
   </div>
+</div>
 
-  <!-- Graph Canvas Container -->
-  <div id="network-container">
-    <div id="network" style="width: 100%; height: 100%;"></div>
+<!-- Graph Canvas Container -->
+<div id="network-container">
+  <div id="network" style="width: 100%; height: 100%;"></div>
 
-    <!-- Node Click Details Drawer -->
-    <div id="nodeDetailsDrawer">
-      <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom border-secondary">
-        <h6 class="text-light fw-bold mb-0" id="drawerTitle">Entity Details</h6>
-        <button type="button" class="btn-close btn-close-white btn-sm" id="closeDrawerBtn"></button>
-      </div>
-      <div id="drawerContent" class="small text-muted">
-        Select a node or relationship edge to inspect evidentiary provenance.
-      </div>
+  <!-- Node Click Details Drawer -->
+  <div id="nodeDetailsDrawer">
+    <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
+      <h6 class="fw-bold mb-0" style="color: var(--fc-text);" id="drawerTitle">Entity Details</h6>
+      <button type="button" class="btn-close btn-sm" id="closeDrawerBtn"></button>
+    </div>
+    <div id="drawerContent" class="small text-muted">
+      Select a node or relationship edge to inspect evidentiary provenance.
     </div>
   </div>
+</div>
 
-  <!-- Legend Card -->
-  <div class="card fc-card bg-dark border-secondary mt-3">
-    <div class="card-body py-2 d-flex flex-wrap align-items-center gap-1">
-      <span class="text-muted small fw-bold me-2"><i class="bi bi-palette me-1"></i>Legend:</span>
-      <span class="graph-legend-badge"><span class="legend-dot" style="background:#6366f1;"></span> Case (Diamond)</span>
-      <span class="graph-legend-badge"><span class="legend-dot" style="background:#3b82f6;"></span> Employee Account</span>
-      <span class="graph-legend-badge"><span class="legend-dot" style="background:#f97316;"></span> External Recipient</span>
-      <span class="graph-legend-badge"><span class="legend-dot" style="background:#ef4444;"></span> Sensitive File (Triangle)</span>
-      <span class="graph-legend-badge"><span class="legend-dot" style="background:#eab308;"></span> Attachment File</span>
-      <span class="graph-legend-badge"><span class="legend-dot" style="background:#ec4899;"></span> URL / Exfiltration Link</span>
-      <span class="graph-legend-badge"><span class="legend-dot" style="background:#14b8a6;"></span> Platform (Box)</span>
-      <span class="graph-legend-badge"><span class="legend-dot" style="background:#059669;"></span> Blockchain Block</span>
-      <span class="text-muted small ms-auto"><i class="bi bi-info-circle me-1"></i>Click any node or relationship to inspect evidence provenance.</span>
-    </div>
+<!-- Legend Card -->
+<div class="fc-card mt-3">
+  <div class="fc-card-body py-2 d-flex flex-wrap align-items-center gap-1">
+    <span class="text-muted small fw-bold me-2"><i class="bi bi-palette me-1 text-primary"></i>Legend:</span>
+    <span class="graph-legend-badge"><span class="legend-dot" style="background:#6366f1;"></span> Case</span>
+    <span class="graph-legend-badge"><span class="legend-dot" style="background:#3b82f6;"></span> Employee Account</span>
+    <span class="graph-legend-badge"><span class="legend-dot" style="background:#f97316;"></span> External Recipient</span>
+    <span class="graph-legend-badge"><span class="legend-dot" style="background:#ef4444;"></span> Sensitive File</span>
+    <span class="graph-legend-badge"><span class="legend-dot" style="background:#eab308;"></span> Attachment File</span>
+    <span class="graph-legend-badge"><span class="legend-dot" style="background:#ec4899;"></span> URL / Cloud Link</span>
+    <span class="graph-legend-badge"><span class="legend-dot" style="background:#14b8a6;"></span> Platform</span>
+    <span class="graph-legend-badge"><span class="legend-dot" style="background:#059669;"></span> Blockchain Block</span>
+    <span class="text-muted small ms-auto"><i class="bi bi-info-circle me-1"></i>Click any node or relationship to inspect evidence provenance.</span>
   </div>
-
 </div>
 
 <!-- Vis.js Network Script -->
@@ -197,13 +197,14 @@
 
         const options = {
           nodes: {
-            font: { color: '#f8fafc', face: 'Inter', size: 12 },
+            font: { color: '#101633', face: 'Inter, system-ui, sans-serif', size: 12 },
             borderWidth: 2,
-            shadow: true
+            shadow: { enabled: true, color: 'rgba(0,0,0,0.08)', size: 8 }
           },
           edges: {
             smooth: { type: 'cubicBezier', forceDirection: 'none', roundness: 0.2 },
-            arrows: { to: { enabled: true, scaleFactor: 0.8 } }
+            arrows: { to: { enabled: true, scaleFactor: 0.8 } },
+            color: { color: '#94A3B8', highlight: '#5B50F5' }
           },
           physics: {
             enabled: document.getElementById('physicsToggle').checked,
@@ -244,20 +245,23 @@
     const drawer = document.getElementById('nodeDetailsDrawer');
     document.getElementById('drawerTitle').innerText = node.label || 'Entity Details';
     let html = `
-      <div class="mb-2"><span class="badge bg-primary">${(node.group || 'entity').toUpperCase()}</span> <span class="badge bg-secondary">${node.risk_level || 'LOW'}</span></div>
-      <p class="mb-1 text-light"><strong>ID:</strong> <code class="text-warning">${node.id}</code></p>
-      <p class="mb-1 text-light"><strong>Evidence ID:</strong> ${node.evidence_id || 'System / Corpus'}</p>
-      <p class="mb-2 text-light"><strong>Timestamp:</strong> ${node.timestamp || 'N/A'}</p>
+      <div class="mb-2">
+        <span class="badge" style="background: var(--fc-secondary); color: var(--fc-primary);">${(node.group || 'entity').toUpperCase()}</span> 
+        <span class="badge" style="background: #F1F5F9; color: #475569;">${node.risk_level || 'LOW'}</span>
+      </div>
+      <p class="mb-1" style="color: var(--fc-text);"><strong>ID:</strong> <code class="font-mono" style="color: var(--fc-primary);">${node.id}</code></p>
+      <p class="mb-1" style="color: var(--fc-text);"><strong>Evidence ID:</strong> ${node.evidence_id || 'System / Corpus'}</p>
+      <p class="mb-2" style="color: var(--fc-text);"><strong>Timestamp:</strong> ${node.timestamp || 'N/A'}</p>
     `;
     if (node.details && Object.keys(node.details).length > 0) {
-      html += `<div class="bg-black p-2 rounded border border-secondary mb-2"><h6 class="text-warning small mb-1">Metadata Attributes:</h6>`;
+      html += `<div class="p-2 rounded border mb-2" style="background: #F8FAFC; border-color: var(--fc-border) !important;"><h6 class="small mb-1 fw-bold" style="color: var(--fc-text);">Metadata Attributes:</h6>`;
       for (const [k, v] of Object.entries(node.details)) {
-        html += `<div class="text-light font-mono" style="font-size:0.75rem;"><strong>${k}:</strong> ${v}</div>`;
+        html += `<div class="font-mono text-muted" style="font-size:0.75rem;"><strong>${k}:</strong> ${v}</div>`;
       }
       html += `</div>`;
     }
     if (node.evidence_id && node.evidence_id.startsWith('EVD')) {
-      html += `<a href="/evidence/${node.evidence_id}" class="btn btn-sm btn-outline-info w-100 mt-1" target="_blank"><i class="bi bi-box-arrow-up-right me-1"></i>Open Evidence File</a>`;
+      html += `<a href="/evidence/${node.evidence_id}" class="btn btn-sm btn-outline-primary w-100 mt-1" target="_blank"><i class="bi bi-box-arrow-up-right me-1"></i>Open Evidence File</a>`;
     }
     document.getElementById('drawerContent').innerHTML = html;
     drawer.style.display = 'block';
@@ -267,10 +271,10 @@
     const drawer = document.getElementById('nodeDetailsDrawer');
     document.getElementById('drawerTitle').innerText = edge.label || 'Relationship Edge';
     let html = `
-      <p class="mb-1 text-light"><strong>From:</strong> <code>${edge.from}</code></p>
-      <p class="mb-1 text-light"><strong>To:</strong> <code>${edge.to}</code></p>
-      <p class="mb-1 text-light"><strong>Confidence:</strong> <span class="badge bg-success">${edge.confidence || 'HIGH'}</span></p>
-      <p class="mb-2 text-light"><strong>Evidence ID:</strong> ${edge.evidence_id || 'Case Correlation'}</p>
+      <p class="mb-1" style="color: var(--fc-text);"><strong>From:</strong> <code>${edge.from}</code></p>
+      <p class="mb-1" style="color: var(--fc-text);"><strong>To:</strong> <code>${edge.to}</code></p>
+      <p class="mb-1" style="color: var(--fc-text);"><strong>Confidence:</strong> <span class="badge bg-success">${edge.confidence || 'HIGH'}</span></p>
+      <p class="mb-2" style="color: var(--fc-text);"><strong>Evidence ID:</strong> ${edge.evidence_id || 'Case Correlation'}</p>
     `;
     document.getElementById('drawerContent').innerHTML = html;
     drawer.style.display = 'block';

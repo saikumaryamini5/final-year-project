@@ -12,7 +12,13 @@ from typing import Optional, Tuple
 from flask import session, request, redirect, url_for, flash, jsonify, abort, current_app, render_template
 
 from app import db
-from app.models.user import User, ROLE_ADMINISTRATOR, ROLE_AUDITOR, ROLE_PERMISSIONS
+from app.models.user import (
+    User,
+    ROLE_ADMINISTRATOR,
+    ROLE_AUDITOR,
+    ROLE_READ_ONLY_REVIEWER,
+    ROLE_PERMISSIONS,
+)
 
 # In-memory sliding window rate limiter for login protection
 _LOGIN_ATTEMPTS = defaultdict(list)
@@ -86,6 +92,13 @@ def get_current_user():
             if user.session_token and sess_token and user.session_token != sess_token:
                 session.clear()
                 return None
+            # Enforce email verification and administrator approval in strict or production mode.
+            # Normal Read-Only Reviewer accounts never require administrator approval after email verification.
+            requires_approval = (user.role != ROLE_READ_ONLY_REVIEWER and user.pending_approval)
+            if not user.email_verified or requires_approval:
+                if current_app.config.get("ENFORCE_STRICT_AUTH", False) or not current_app.config.get("TESTING", False):
+                    session.clear()
+                    return None
             return user
 
     # Graceful fallback for legacy test suites running in TESTING mode
@@ -287,3 +300,151 @@ def validate_csrf():
 
         if not token or not expected or not secrets.compare_digest(token, expected):
             abort(400, description="CSRF token missing or invalid.")
+
+
+def evidence_access_required(func):
+    """
+    Decorator enforcing evidence-level access control.
+    Prevents unauthorized evidence viewing, downloading, verification, or audit export.
+    Returns 403 Forbidden if user lacks ownership, assignment, or role permissions.
+    """
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        evidence_id = kwargs.get("evidence_id") or request.args.get("evidence_id") or request.form.get("evidence_id")
+        user = get_current_user()
+        if not user:
+            if request.is_json or request.path.startswith("/api/"):
+                return jsonify({"error": "Unauthorized", "message": "Authentication required."}), 401
+            flash("Please log in to continue.", "warning")
+            return redirect(url_for("auth.login", next=request.url))
+
+        if evidence_id and not user.can_access_evidence(evidence_id):
+            from app.utils.audit import record_audit_event
+            record_audit_event(
+                action="EVIDENCE_ACCESS_DENIED",
+                target_resource=f"evidence:{evidence_id}",
+                result="DENIED",
+                metadata={"username": user.username, "role": user.role},
+                user_id=user.username,
+            )
+            if request.is_json or request.path.startswith("/api/"):
+                return jsonify({"error": "Forbidden", "message": f"Unauthorized access to evidence {evidence_id}."}), 403
+
+            flash(f"Access Denied: You are not authorized to access evidence {evidence_id}.", "danger")
+            return render_template("errors/403.html", evidence_id=evidence_id), 403
+
+        return func(*args, **kwargs)
+    return wrapper
+
+
+def get_user_accessible_case_ids(user: Optional[User]) -> list[str]:
+    """
+    Return a list of case_id strings that the specified user is authorized to access.
+    Administrators and Auditors have access to all cases.
+    Other users only access cases they own, created, are assigned to, or are linked via CaseAssignment.
+    """
+    if not user or not user.is_active:
+        return []
+
+    from app.models.investigation import Investigation
+    if user.role in (ROLE_ADMINISTRATOR, ROLE_AUDITOR):
+        rows = db.session.query(Investigation.case_id).all()
+        return [r[0] for r in rows if r[0]]
+
+    from app.models.user import CaseAssignment
+    from sqlalchemy import or_
+
+    assigned_rows = db.session.query(CaseAssignment.case_id).filter_by(user_id=user.id).all()
+    assigned_case_ids = [r[0] for r in assigned_rows if r[0]]
+
+    conditions = [
+        Investigation.owner_id == user.id,
+        Investigation.created_by == user.username,
+        Investigation.assigned_to == user.username,
+        Investigation.assigned_to == user.full_name,
+    ]
+    if assigned_case_ids:
+        conditions.append(Investigation.case_id.in_(assigned_case_ids))
+
+    cases = Investigation.query.filter(or_(*conditions)).all()
+    return [c.case_id for c in cases if c.case_id]
+
+
+def filter_cases_by_user(query, user: Optional[User]):
+    """
+    Apply multi-tenant authorization filter to an Investigation SQLAlchemy query.
+    """
+    from app.models.investigation import Investigation
+    if not user or not user.is_active:
+        return query.filter(Investigation.id == -1)
+
+    if user.role in (ROLE_ADMINISTRATOR, ROLE_AUDITOR):
+        return query
+
+    from app.models.user import CaseAssignment
+    from sqlalchemy import or_
+
+    assigned_rows = db.session.query(CaseAssignment.case_id).filter_by(user_id=user.id).all()
+    assigned_case_ids = [r[0] for r in assigned_rows if r[0]]
+
+    conditions = [
+        Investigation.owner_id == user.id,
+        Investigation.created_by == user.username,
+        Investigation.assigned_to == user.username,
+        Investigation.assigned_to == user.full_name,
+    ]
+    if assigned_case_ids:
+        conditions.append(Investigation.case_id.in_(assigned_case_ids))
+
+    return query.filter(or_(*conditions))
+
+
+def filter_evidence_by_user(query, user: Optional[User]):
+    """
+    Apply multi-tenant authorization filter to an Evidence SQLAlchemy query.
+    Users can access evidence if they uploaded it, own it, or have access to its case_id.
+    """
+    from app.models.evidence import Evidence
+    if not user or not user.is_active:
+        return query.filter(Evidence.id == -1)
+
+    if user.role in (ROLE_ADMINISTRATOR, ROLE_AUDITOR):
+        return query
+
+    from sqlalchemy import or_
+    accessible_case_ids = get_user_accessible_case_ids(user)
+
+    conditions = [
+        Evidence.owner_id == user.id,
+        Evidence.uploaded_by == user.username,
+        Evidence.uploaded_by == user.full_name,
+    ]
+    if accessible_case_ids:
+        conditions.append(Evidence.case_id.in_(accessible_case_ids))
+
+    return query.filter(or_(*conditions))
+
+
+def filter_reports_by_user(query, user: Optional[User]):
+    """
+    Apply multi-tenant authorization filter to an ExportedReport SQLAlchemy query.
+    """
+    from app.models.user import ExportedReport
+    if not user or not user.is_active:
+        return query.filter(ExportedReport.id == -1)
+
+    if user.role in (ROLE_ADMINISTRATOR, ROLE_AUDITOR):
+        return query
+
+    from sqlalchemy import or_
+    accessible_case_ids = get_user_accessible_case_ids(user)
+
+    conditions = [
+        ExportedReport.user_id == user.id,
+        ExportedReport.generated_by == user.username,
+        ExportedReport.generated_by == user.full_name,
+    ]
+    if accessible_case_ids:
+        conditions.append(ExportedReport.case_id.in_(accessible_case_ids))
+
+    return query.filter(or_(*conditions))

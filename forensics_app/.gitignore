@@ -1,0 +1,45 @@
+# ForensicChain — .gitignore
+# IMPORTANT: .env మరియు private keys ని NEVER commit చేయకు
+
+# Environment & Secrets
+.env
+*.env.local
+*.env.production
+
+# Private Keys (source control లో ఉండకూడదు)
+instance/keys/*.pem
+instance/keys/trusted_keys.json
+
+# Database files
+instance/*.db
+instance/*.db-shm
+instance/*.db-wal
+
+# Uploaded evidence files
+app/uploads/
+uploads/
+
+# Backups
+instance/backups/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Virtual environment
+venv/
+env/
+.venv/
+
+# IDE files
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+
+# OS files
+.DS_Store
+Thumbs.db

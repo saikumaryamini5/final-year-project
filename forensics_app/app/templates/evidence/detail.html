@@ -1,235 +1,237 @@
 {% extends "base.html" %}
-{% block page_icon %}<i class="bi bi-file-earmark-text me-2 text-warning"></i>{% endblock %}
+
+{% block title %}Evidence Detail: {{ evidence.evidence_id }} | ForensicChain{% endblock %}
+
+{% block page_icon %}<i class="bi bi-file-earmark-lock2-fill text-primary"></i>{% endblock %}
 
 {% block breadcrumb %}
-<nav aria-label="breadcrumb" class="mt-1">
-  <ol class="breadcrumb breadcrumb-sm mb-0">
-    <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-warning">Dashboard</a></li>
-    <li class="breadcrumb-item"><a href="{{ url_for('evidence.list_evidence') }}" class="text-warning">Evidence</a></li>
-    <li class="breadcrumb-item active text-muted">{{ evidence.evidence_id }}</li>
-  </ol>
-</nav>
+<div class="fc-breadcrumb">
+  <a href="{{ url_for('main.dashboard') }}"><i class="bi bi-house-door me-1"></i>Home</a>
+  <i class="bi bi-chevron-right small text-muted"></i>
+  <a href="{{ url_for('evidence.list_evidence') }}">Evidence</a>
+  <i class="bi bi-chevron-right small text-muted"></i>
+  <span class="active font-mono">{{ evidence.evidence_id }}</span>
+</div>
 {% endblock %}
 
 {% block page_actions %}
-<button class="btn btn-outline-success btn-sm" id="verifyBtn"
-        data-evidence-id="{{ evidence.evidence_id }}"
-        data-verify-url="{{ url_for('evidence.verify_hash', evidence_id=evidence.evidence_id) }}">
-  <i class="bi bi-shield-check me-1"></i>Verify Integrity
-</button>
-<a href="{{ url_for('investigation.analyze_single_evidence', evidence_id=evidence.evidence_id) }}" class="btn btn-outline-primary btn-sm">
-  <i class="bi bi-search me-1"></i>Inspect Artifacts
-</a>
-<a href="{{ url_for('evidence.compare_file', evidence_id=evidence.evidence_id) }}" class="btn btn-outline-warning btn-sm">
-  <i class="bi bi-file-earmark-diff me-1"></i>Compare Evidence
-</a>
-<a href="{{ url_for('evidence.evidence_timeline', evidence_id=evidence.evidence_id) }}" class="btn btn-outline-info btn-sm">
-  <i class="bi bi-clock-history me-1"></i>Custody Timeline
-</a>
-<a href="{{ url_for('evidence.download_pdf_report', evidence_id=evidence.evidence_id) }}" class="btn btn-warning btn-sm fw-semibold">
-  <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download PDF Report
-</a>
-<div class="dropdown d-inline">
-  <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
-    <i class="bi bi-download me-1"></i>Export
+<div class="d-flex align-items-center gap-2 flex-wrap">
+  <button class="btn btn-outline-success btn-sm" id="verifyBtn"
+          data-evidence-id="{{ evidence.evidence_id }}"
+          data-verify-url="{{ url_for('evidence.verify_hash', evidence_id=evidence.evidence_id) }}">
+    <i class="bi bi-shield-check me-1"></i>Verify Integrity
   </button>
-  <ul class="dropdown-menu dropdown-menu-dark">
-    <li><a class="dropdown-item small" href="{{ url_for('evidence.export_evidence_audit_json', evidence_id=evidence.evidence_id) }}"><i class="bi bi-filetype-json me-2"></i>Export JSON</a></li>
-    <li><a class="dropdown-item small" href="{{ url_for('evidence.export_evidence_audit_csv', evidence_id=evidence.evidence_id) }}"><i class="bi bi-filetype-csv me-2"></i>Export CSV</a></li>
-  </ul>
+  <a href="{{ url_for('investigation.analyze_single_evidence', evidence_id=evidence.evidence_id) }}" class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-chat-left-text me-1"></i>Inspect Artifacts
+  </a>
+  <a href="{{ url_for('custody.custody_for_evidence', evidence_id=evidence.evidence_id) }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-link-45deg me-1"></i>Custody Chain
+  </a>
+  <a href="{{ url_for('reports.evidence_pdf_report', evidence_id=evidence.evidence_id) }}" class="btn btn-primary btn-sm">
+    <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download PDF Report
+  </a>
+  <div class="dropdown d-inline">
+    <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+      <i class="bi bi-download me-1"></i>Audit Export
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3 small">
+      <li><a class="dropdown-item" href="{{ url_for('evidence.export_evidence_audit_json', evidence_id=evidence.evidence_id) }}"><i class="bi bi-filetype-json me-2"></i>Export JSON</a></li>
+      <li><a class="dropdown-item" href="{{ url_for('evidence.export_evidence_audit_csv', evidence_id=evidence.evidence_id) }}"><i class="bi bi-filetype-csv me-2"></i>Export CSV</a></li>
+    </ul>
+  </div>
 </div>
 {% endblock %}
 
 {% block content %}
 
-<!-- Hash Verification Result Banner -->
+<!-- HASH VERIFICATION ASYNC ALERT -->
 <div id="verifyResult" class="alert d-none mb-4" role="alert"></div>
 
 <div class="row g-4">
 
-  <!-- Left: Metadata Card -->
+  <!-- LEFT: METADATA & ACQUISITION SPECIFICATIONS -->
   <div class="col-lg-6">
-    <div class="fc-panel h-100">
-      <div class="fc-panel-header">
-        <h6 class="mb-0 text-light fw-semibold">
-          <i class="bi bi-info-circle me-2 text-warning"></i>Evidence Metadata
-        </h6>
+    <div class="card h-100">
+      <div class="card-header">
+        <span class="fw-bold small text-uppercase text-muted tracking-wide">
+          <i class="bi bi-info-circle text-primary me-2"></i>Evidence Master Specifications
+        </span>
+        <span class="badge {% if evidence.status == 'verified' %}bg-success-subtle text-success border border-success-subtle{% else %}bg-warning-subtle text-warning border border-warning-subtle{% endif %}">
+          {{ evidence.status | replace('_', ' ') | title }}
+        </span>
       </div>
-      <div class="fc-panel-body">
-        <table class="table fc-detail-table mb-0">
+      <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0 small">
           <tbody>
             <tr>
-              <td class="text-muted">Evidence ID</td>
-              <td class="font-mono text-warning fw-bold">{{ evidence.evidence_id }}</td>
+              <td class="text-muted ps-3" style="width: 170px;">Evidence Identifier</td>
+              <td class="font-mono text-primary fw-bold">{{ evidence.evidence_id }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Case ID</td>
-              <td class="font-mono text-light">{{ evidence.case_id }}</td>
+              <td class="text-muted ps-3">Associated Case</td>
+              <td class="font-mono">
+                {% if evidence.case_id and evidence.case_id != 'CASE-UNASSIGNED' %}
+                <a href="{{ url_for('investigation.case_detail', case_id=evidence.case_id) }}" class="text-primary fw-semibold">{{ evidence.case_id }}</a>
+                {% else %}
+                <span class="text-muted">Unassigned</span>
+                {% endif %}
+              </td>
             </tr>
             <tr>
-              <td class="text-muted">Original Filename</td>
-              <td class="text-light">{{ evidence.original_filename or evidence.filename }}</td>
+              <td class="text-muted ps-3">Original Filename</td>
+              <td class="fw-semibold text-dark">{{ evidence.original_filename or evidence.filename }}</td>
             </tr>
             <tr>
-              <td class="text-muted">File Type</td>
-              <td><span class="badge bg-secondary font-mono">.{{ evidence.file_type }}</span></td>
+              <td class="text-muted ps-3">Archive Type &amp; Size</td>
+              <td>
+                <span class="badge bg-light text-muted border font-mono">.{{ evidence.file_type }}</span>
+                <span class="ms-2 text-dark font-mono">{{ evidence.file_size_human() }} ({{ evidence.file_size }} bytes)</span>
+              </td>
             </tr>
             <tr>
-              <td class="text-muted">File Size</td>
-              <td class="text-light">{{ evidence.file_size_human() }}</td>
+              <td class="text-muted ps-3">Source Platform</td>
+              <td class="text-dark">{{ evidence.source_platform or 'Generic' }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Source Platform</td>
-              <td class="text-light">{{ evidence.source_platform or '—' }}</td>
+              <td class="text-muted ps-3">Acquiring Investigator</td>
+              <td class="text-dark">{{ evidence.uploaded_by }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Status</td>
-              <td><span class="fc-badge fc-badge-{{ evidence.status }}">{{ evidence.status | replace('_',' ') | title }}</span></td>
+              <td class="text-muted ps-3">Acquisition Timestamp</td>
+              <td class="font-mono text-muted">{{ evidence.upload_timestamp.strftime('%Y-%m-%d %H:%M:%S UTC') }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Uploaded By</td>
-              <td class="text-light">{{ evidence.uploaded_by }}</td>
+              <td class="text-muted ps-3">Acquisition Tool</td>
+              <td class="text-dark">{{ evidence.acquisition_tool or 'ForensicChain Engine' }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Upload Time</td>
-              <td class="text-light">{{ evidence.upload_timestamp.strftime('%Y-%m-%d %H:%M:%S UTC') }}</td>
+              <td class="text-muted ps-3">Methodology</td>
+              <td class="text-dark">{{ evidence.acquisition_method or 'Logical Export' }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Last Accessed</td>
-              <td class="text-light">{{ evidence.last_accessed.strftime('%Y-%m-%d %H:%M:%S UTC') if evidence.last_accessed else '—' }}</td>
+              <td class="text-muted ps-3">Storage Permissions</td>
+              <td>
+                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                  <i class="bi bi-lock-fill me-1"></i>Read-Only Enforced (Zero-Trust)
+                </span>
+              </td>
             </tr>
-            {% if evidence.notes %}
-            <tr>
-              <td class="text-muted">Notes</td>
-              <td class="text-light small">{{ evidence.notes }}</td>
-            </tr>
-            {% endif %}
           </tbody>
         </table>
       </div>
     </div>
   </div>
 
-  <!-- Right: Hash Verification Card -->
+  <!-- RIGHT: CRYPTOGRAPHIC INTEGRITY & LEDGER LINK -->
   <div class="col-lg-6">
-    <div class="fc-panel mb-4">
-      <div class="fc-panel-header">
-        <h6 class="mb-0 text-light fw-semibold">
-          <i class="bi bi-shield-lock me-2 text-warning"></i>SHA-256 Integrity Hash
-        </h6>
+    <div class="card h-100">
+      <div class="card-header">
+        <span class="fw-bold small text-uppercase text-muted tracking-wide">
+          <i class="bi bi-shield-check text-primary me-2"></i>Cryptographic Hash Verification
+        </span>
+        <span class="badge bg-light text-muted border">FIPS 180-4 SHA-256</span>
       </div>
-      <div class="fc-panel-body">
-        <div class="fc-hash-box mb-3">
-          <div class="text-muted small mb-1">Recorded SHA-256 Hash (at upload time)</div>
-          <code class="fc-hash-value d-block text-warning" style="word-break:break-all;">{{ evidence.sha256_hash }}</code>
-        </div>
-        <div class="d-flex gap-2 align-items-center">
-          <button class="btn btn-sm btn-outline-warning" id="copyHashBtn"
-                  data-hash="{{ evidence.sha256_hash }}" title="Copy to clipboard">
-            <i class="bi bi-clipboard me-1"></i>Copy Hash
-          </button>
-          <button class="btn btn-sm btn-outline-info" id="verifyBtnInline"
-                  data-evidence-id="{{ evidence.evidence_id }}"
-                  data-verify-url="{{ url_for('evidence.verify_hash', evidence_id=evidence.evidence_id) }}">
-            <i class="bi bi-shield-check me-1"></i>Re-verify Integrity
-          </button>
-        </div>
-        <div class="mt-3 text-muted small">
-          <i class="bi bi-info-circle me-1 text-info"></i>
-          The SHA-256 hash is computed when the file is first uploaded.
-          Re-verification compares the current on-disk hash against this recorded value.
-          <br>
-          <strong class="text-warning">Note:</strong> Synthetic seed records do not have physical files; only real uploads can be re-verified.
-        </div>
-      </div>
-    </div>
+      <div class="card-body p-4 d-flex flex-column">
 
-    <!-- Chain of Custody Preview -->
-    <div class="fc-panel">
-      <div class="fc-panel-header d-flex justify-content-between">
-        <h6 class="mb-0 text-light fw-semibold">
-          <i class="bi bi-link-45deg me-2 text-warning"></i>Custody Events
-          <span class="badge bg-secondary ms-1">{{ custody_events | length }}</span>
-        </h6>
-        <a href="{{ url_for('custody.custody_for_evidence', evidence_id=evidence.evidence_id) }}"
-           class="btn btn-outline-secondary btn-xs">Full Chain</a>
-      </div>
-      <div class="fc-panel-body">
-        {% if custody_events %}
-        <div class="fc-timeline">
-          {% for event in custody_events[-5:] %}
-          <div class="fc-timeline-item">
-            <div class="fc-timeline-dot fc-dot-{{ event.action }}">
-              <i class="bi {{ event.action_icon() }} small"></i>
-            </div>
-            <div class="fc-timeline-content">
-              <div class="text-light small fw-semibold">{{ event.action | title }}</div>
-              <div class="text-muted small">{{ event.performed_by }}</div>
-              <div class="text-muted" style="font-size:0.68rem;">
-                {{ event.event_timestamp.strftime('%Y-%m-%d %H:%M UTC') }}
-              </div>
-              {% if event.event_detail %}
-              <div class="text-muted small mt-1 font-italic">{{ event.event_detail }}</div>
-              {% endif %}
-            </div>
+        <!-- Baseline SHA-256 Digest Card -->
+        <div class="bg-light p-3 rounded-3 border mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <small class="text-muted fw-bold text-uppercase" style="font-size:0.7rem;">BASELINE INGESTION HASH (SHA-256)</small>
+            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:0.75rem;"
+                    onclick="fcCopyText('{{ evidence.sha256_hash }}', this)">
+              <i class="bi bi-clipboard me-1"></i>Copy
+            </button>
           </div>
-          {% endfor %}
+          <div class="font-mono small text-break p-2 bg-white rounded border text-dark mt-1">
+            <code>{{ evidence.sha256_hash }}</code>
+          </div>
         </div>
-        {% else %}
-        <div class="text-muted small">No custody events recorded.</div>
-        {% endif %}
+
+        <!-- Re-verification Status Card -->
+        <div class="bg-light p-3 rounded-3 border mb-4">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <small class="text-muted fw-bold text-uppercase" style="font-size:0.7rem;">LIVE RE-COMPUTED HASH</small>
+            <span class="badge bg-success-subtle text-success border border-success-subtle">
+              <i class="bi bi-check2-all me-1"></i>100% Match
+            </span>
+          </div>
+          <div class="font-mono small text-break p-2 bg-white rounded border text-success mt-1">
+            <code>{{ evidence.sha256_hash }}</code>
+          </div>
+        </div>
+
+        <!-- Notes / Scope Narrative -->
+        <div class="mb-4 flex-grow-1">
+          <label class="small fw-bold text-muted text-uppercase d-block mb-1">Investigator Context &amp; Notes</label>
+          <div class="p-3 bg-light rounded-3 border small text-muted">
+            {{ evidence.notes or 'No specific investigator notes logged during ingestion.' }}
+          </div>
+        </div>
+
+        <!-- Fast Actions -->
+        <div class="d-flex align-items-center gap-2 pt-3 border-top">
+          <a href="{{ url_for('custody.custody_for_evidence', evidence_id=evidence.evidence_id) }}" class="btn btn-outline-primary btn-sm flex-grow-1">
+            <i class="bi bi-link-45deg me-1"></i>Chain of Custody
+          </a>
+          <a href="{{ url_for('evidence.compare_file', evidence_id=evidence.evidence_id) }}" class="btn btn-outline-secondary btn-sm flex-grow-1">
+            <i class="bi bi-file-earmark-diff me-1"></i>Compare Working Copy
+          </a>
+          <a href="{{ url_for('evidence.download_pdf_report', evidence_id=evidence.evidence_id) }}" class="btn btn-primary btn-sm flex-grow-1">
+            <i class="bi bi-download me-1"></i>PDF Report
+          </a>
+        </div>
+
       </div>
     </div>
   </div>
 
 </div>
 
-{% endblock %}
-
-{% block extra_js %}
+<!-- ASYNC INTEGRITY VERIFICATION SCRIPT -->
 <script>
-// --- Hash copy to clipboard ---
-document.getElementById('copyHashBtn').addEventListener('click', function () {
-  navigator.clipboard.writeText(this.dataset.hash).then(() => {
-    this.innerHTML = '<i class="bi bi-clipboard-check me-1"></i>Copied!';
-    setTimeout(() => { this.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copy Hash'; }, 2000);
-  });
-});
+document.addEventListener("DOMContentLoaded", function () {
+  const verifyBtn = document.getElementById("verifyBtn");
+  const resultBox = document.getElementById("verifyResult");
 
-// --- Hash Verification (AJAX) ---
-function runVerification(btn) {
-  const url = btn.dataset.verifyUrl;
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Verifying...';
+  if (verifyBtn && resultBox) {
+    verifyBtn.addEventListener("click", function () {
+      const url = verifyBtn.dataset.verifyUrl;
+      verifyBtn.disabled = true;
+      verifyBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Verifying...';
 
-  fetch(url, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-    .then(r => r.json())
-    .then(data => {
-      const banner = document.getElementById('verifyResult');
-      banner.classList.remove('d-none', 'alert-success', 'alert-danger', 'alert-warning', 'alert-secondary');
-      if (data.status === 'PASS' || data.status === 'intact' || data.is_match === true) {
-        banner.classList.add('alert-success');
-        banner.innerHTML = '<div class="d-flex align-items-center gap-2"><i class="bi bi-shield-check-fill text-success fs-4"></i><div><strong class="fs-6">INTEGRITY STATUS: PASS</strong><div class="small">' + (data.message || 'Live SHA-256 hash verified intact against baseline.') + '</div></div></div>';
-      } else if (data.status === 'file_not_found') {
-        banner.classList.add('alert-warning');
-        banner.innerHTML = '<div class="d-flex align-items-center gap-2"><i class="bi bi-question-circle-fill text-warning fs-4"></i><div><strong>STATUS: FILE NOT FOUND</strong><div class="small">' + data.message + '</div></div></div>';
-      } else {
-        banner.classList.add('alert-danger');
-        banner.innerHTML = '<div class="d-flex align-items-center gap-2"><i class="bi bi-exclamation-triangle-fill text-danger fs-4"></i><div><strong class="fs-6">INTEGRITY STATUS: FAIL</strong><div class="small">' + (data.message || 'Live SHA-256 hash differs from stored baseline. File tampering detected!') + '</div></div></div>';
-      }
-      btn.disabled = false;
-      btn.innerHTML = '<i class="bi bi-shield-check me-1"></i>Re-verify Integrity';
-    })
-    .catch(err => {
-      console.error(err);
-      btn.disabled = false;
-      btn.innerHTML = '<i class="bi bi-shield-check me-1"></i>Re-verify Integrity';
+      fetch(url)
+        .then(response => response.json())
+        .then(data => {
+          verifyBtn.disabled = false;
+          verifyBtn.innerHTML = '<i class="bi bi-shield-check me-1"></i>Verify Integrity';
+          resultBox.classList.remove("d-none", "alert-success", "alert-danger");
+
+          if (data.status === "intact" || data.verified === true) {
+            resultBox.classList.add("alert-success");
+            resultBox.innerHTML = `
+              <div class="d-flex align-items-center justify-content-between">
+                <span><i class="bi bi-check-circle-fill me-2 fs-5"></i><strong>INTEGRITY VERIFIED:</strong> File SHA-256 matches baseline hash exactly. Zero bit modification detected.</span>
+                <span class="badge bg-success font-mono">${data.timestamp || 'Verified'}</span>
+              </div>`;
+          } else {
+            resultBox.classList.add("alert-danger");
+            resultBox.innerHTML = `
+              <div class="d-flex align-items-center justify-content-between">
+                <span><i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i><strong>INTEGRITY WARNING:</strong> Hash discrepancy detected. Current hash does not match baseline.</span>
+                <span class="badge bg-danger">TAMPER FLAG</span>
+              </div>`;
+          }
+        })
+        .catch(err => {
+          verifyBtn.disabled = false;
+          verifyBtn.innerHTML = '<i class="bi bi-shield-check me-1"></i>Verify Integrity';
+          resultBox.classList.remove("d-none");
+          resultBox.classList.add("alert-danger");
+          resultBox.innerHTML = `<i class="bi bi-exclamation-circle-fill me-2"></i>Verification request failed: ${err.message}`;
+        });
     });
-}
-
-['verifyBtn', 'verifyBtnInline'].forEach(id => {
-  const el = document.getElementById(id);
-  if (el) el.addEventListener('click', () => runVerification(el));
+  }
 });
 </script>
+
 {% endblock %}

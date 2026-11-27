@@ -13,6 +13,8 @@ from app.models.user import (
     EvidenceVerificationLog,
     AuditLog,
     ExportedReport,
+    OTPChallenge,
+    PasswordResetToken,
     ROLE_ADMINISTRATOR,
     ROLE_LEAD_INVESTIGATOR,
     ROLE_FORENSIC_EXAMINER,
@@ -20,6 +22,11 @@ from app.models.user import (
     ROLE_READ_ONLY_REVIEWER,
     ALL_ROLES,
     ROLE_PERMISSIONS,
+    ACCOUNT_STATUS_ACTIVE,
+    ACCOUNT_STATUS_PENDING_VERIFICATION,
+    ACCOUNT_STATUS_SUSPENDED,
+    ACCOUNT_STATUS_REJECTED,
+    ALL_ACCOUNT_STATUSES,
 )
 
 __all__ = [
@@ -35,6 +42,8 @@ __all__ = [
     "EvidenceVerificationLog",
     "AuditLog",
     "ExportedReport",
+    "OTPChallenge",
+    "PasswordResetToken",
     "ROLE_ADMINISTRATOR",
     "ROLE_LEAD_INVESTIGATOR",
     "ROLE_FORENSIC_EXAMINER",
@@ -42,4 +51,9 @@ __all__ = [
     "ROLE_READ_ONLY_REVIEWER",
     "ALL_ROLES",
     "ROLE_PERMISSIONS",
+    "ACCOUNT_STATUS_ACTIVE",
+    "ACCOUNT_STATUS_PENDING_VERIFICATION",
+    "ACCOUNT_STATUS_SUSPENDED",
+    "ACCOUNT_STATUS_REJECTED",
+    "ALL_ACCOUNT_STATUSES",
 ]

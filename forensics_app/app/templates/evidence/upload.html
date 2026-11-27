@@ -1,186 +1,169 @@
 {% extends "base.html" %}
-{% block page_icon %}<i class="bi bi-cloud-upload me-2 text-warning"></i>{% endblock %}
+
+{% block title %}Upload Evidence Archive | ForensicChain{% endblock %}
+
+{% block page_icon %}<i class="bi bi-cloud-arrow-up-fill text-primary"></i>{% endblock %}
+
+{% block breadcrumb %}
+<div class="fc-breadcrumb">
+  <a href="{{ url_for('main.dashboard') }}"><i class="bi bi-house-door me-1"></i>Home</a>
+  <i class="bi bi-chevron-right small text-muted"></i>
+  <a href="{{ url_for('evidence.list_evidence') }}">Evidence Management</a>
+  <i class="bi bi-chevron-right small text-muted"></i>
+  <span class="active">Upload Evidence</span>
+</div>
+{% endblock %}
+
+{% block page_actions %}
+<a href="{{ url_for('evidence.list_evidence') }}" class="btn btn-outline-secondary btn-sm">
+  <i class="bi bi-arrow-left me-1"></i>Back to Inventory
+</a>
+{% endblock %}
 
 {% block content %}
 
 <div class="row justify-content-center">
-  <div class="col-lg-8">
+  <div class="col-xl-9 col-lg-10">
 
-    <!-- Upload Guidelines -->
-    <div class="alert alert-secondary border-warning mb-4">
-      <h6 class="text-warning mb-2"><i class="bi bi-shield-exclamation me-2"></i>Evidence Upload Guidelines</h6>
-      <ul class="mb-0 small text-muted">
-        <li>Only upload files that have been <strong class="text-light">legally authorized</strong> for forensic analysis.</li>
-        <li>Uploaded files are <strong class="text-light">never executed</strong> — they are stored securely and hashed only.</li>
-        <li>A SHA-256 hash is computed automatically to establish a cryptographic integrity baseline.</li>
-        <li>Maximum file size: <strong class="text-light">50 MB</strong>.</li>
-        <li>Allowed types: txt, pdf, png, jpg, csv, json, xml, log, eml, msg, zip, tar, gz, pcap, db, sqlite.</li>
-      </ul>
+    <!-- UPLOAD SECURITY & ZERO-TRUST GUIDELINES -->
+    <div class="card mb-4 border-0" style="background: linear-gradient(135deg, #F0EFFF 0%, #FFFFFF 100%); border: 1px solid rgba(91, 80, 245, 0.2) !important;">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="badge bg-primary text-white fw-semibold">IMMUTABLE INGESTION</span>
+          <span class="text-muted small">Read-Only Enforced &bull; FIPS 180-4 SHA-256</span>
+        </div>
+        <h5 class="fw-bold text-dark mb-1">Digital Evidence Handling Guidelines</h5>
+        <p class="text-muted small mb-0">
+          Uploaded files are never executed. An initial SHA-256 hash baseline is computed immediately upon stream ingestion, recorded in the database, and sealed as a new block in the local cryptographic chain-of-custody ledger.
+        </p>
+      </div>
     </div>
 
-    <!-- Upload Form -->
-    <div class="fc-panel">
-      <div class="fc-panel-header">
-        <h6 class="mb-0 text-light fw-semibold">
-          <i class="bi bi-cloud-upload me-2 text-warning"></i>Upload Evidence File
-        </h6>
+    <!-- MAIN UPLOAD FORM CARD -->
+    <div class="card">
+      <div class="card-header">
+        <span class="fw-bold small text-uppercase text-muted tracking-wide">
+          <i class="bi bi-file-earmark-arrow-up text-primary me-2"></i>Evidence File Ingestion
+        </span>
+        <span class="badge bg-light text-muted border">Max: 50 MB</span>
       </div>
-      <div class="fc-panel-body">
-        <form method="POST" enctype="multipart/form-data" novalidate id="uploadForm">
 
-          <!-- File Selector -->
+      <div class="card-body p-4">
+        <form method="POST" enctype="multipart/form-data" id="evidenceUploadForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <!-- DRAG & DROP ZONE -->
           <div class="mb-4">
-            <label class="form-label text-light fw-semibold">
-              Evidence File <span class="text-danger">*</span>
+            <label class="form-label small fw-bold text-muted text-uppercase mb-2">
+              Select or Drop Evidence Archive <span class="text-danger">*</span>
             </label>
-            <div class="fc-dropzone" id="dropzone">
-              <input type="file" name="evidence_file" id="evidenceFile" class="fc-file-input" required />
-              <div class="fc-dropzone-label" id="dropzoneLabel">
-                <i class="bi bi-cloud-upload-fill fs-1 text-warning mb-2 d-block"></i>
-                <div class="text-light mb-1">Drag &amp; drop your evidence file here</div>
-                <div class="text-muted small">or click to browse</div>
-                <div class="text-muted mt-1" style="font-size:0.72rem;" id="selectedFileName">No file selected</div>
+            <div class="fc-upload-dropzone" id="uploadDropzone">
+              <input type="file" name="evidence_file" id="evidence_file" class="d-none" required />
+              <div class="fc-upload-icon-circle">
+                <i class="bi bi-cloud-arrow-up-fill"></i>
               </div>
+              <h5 class="fw-bold text-dark mb-1">Drag and drop your evidence archive here</h5>
+              <p class="text-muted small mb-3">or click anywhere in this area to select from disk</p>
+              
+              <div class="d-flex flex-wrap justify-content-center gap-1">
+                <span class="badge bg-light text-secondary border">.JSON</span>
+                <span class="badge bg-light text-secondary border">.TXT</span>
+                <span class="badge bg-light text-secondary border">.CSV</span>
+                <span class="badge bg-light text-secondary border">.EML</span>
+                <span class="badge bg-light text-secondary border">.MSG</span>
+                <span class="badge bg-light text-secondary border">.PDF</span>
+                <span class="badge bg-light text-secondary border">.ZIP</span>
+                <span class="badge bg-light text-secondary border">.PCAP</span>
+                <span class="badge bg-light text-secondary border">.SQLITE</span>
+              </div>
+
+              <!-- Selected File Feedback -->
+              <div id="fileSelectedDisplay"></div>
             </div>
           </div>
 
+          <!-- METADATA FORM FIELDS -->
           <div class="row g-3">
-            <!-- Investigator Name -->
             <div class="col-md-6">
-              <label for="uploadedBy" class="form-label text-light fw-semibold">
+              <label for="uploadedBy" class="form-label small fw-bold text-muted text-uppercase">
                 Investigator Name <span class="text-danger">*</span>
               </label>
-              <input type="text" id="uploadedBy" name="uploaded_by"
-                     class="form-control fc-input" placeholder="e.g. Investigator A. Patel"
-                     maxlength="100" required />
-              <div class="form-text text-muted">Who is submitting this evidence?</div>
+              <input type="text" id="uploadedBy" name="uploaded_by" class="form-control"
+                     value="{{ current_user.full_name }}" required />
+              <small class="text-muted">Account performing physical acquisition.</small>
             </div>
 
-            <!-- Case ID -->
             <div class="col-md-6">
-              <label for="caseId" class="form-label text-light fw-semibold">Case ID</label>
-              <input type="text" id="caseId" name="case_id"
-                     class="form-control fc-input" placeholder="e.g. CASE-2024-INS-001"
-                     maxlength="50" />
-              <div class="form-text text-muted">Leave blank for unassigned evidence.</div>
+              <label for="caseId" class="form-label small fw-bold text-muted text-uppercase">
+                Associated Investigation Case
+              </label>
+              <select id="caseId" name="case_id" class="form-select font-mono">
+                <option value="CASE-UNASSIGNED">-- Standalone / Unassigned Evidence --</option>
+                {% for c in accessible_cases %}
+                <option value="{{ c.case_id }}" {% if preselected_case_id == c.case_id %}selected{% endif %}>
+                  {{ c.case_id }} — {{ c.title }} (Owner: @{{ c.owner.username if c.owner else c.created_by }})
+                </option>
+                {% endfor %}
+              </select>
+              <small class="text-muted">Target investigation case for this evidence file.</small>
             </div>
 
-            <!-- Source Platform -->
             <div class="col-md-6">
-              <label for="sourcePlatform" class="form-label text-light fw-semibold">Source Platform</label>
-              <select id="sourcePlatform" name="source_platform" class="form-select fc-select">
-                <option value="">— Select Platform —</option>
-                <option>Slack</option>
-                <option>Microsoft Teams</option>
-                <option>Microsoft Outlook</option>
-                <option>Discord</option>
-                <option>WhatsApp</option>
-                <option>Telegram</option>
-                <option>Signal</option>
-                <option>Facebook Messenger</option>
-                <option>Twitter / X</option>
-                <option>LinkedIn</option>
-                <option>Network Monitor</option>
-                <option>Other</option>
+              <label for="sourcePlatform" class="form-label small fw-bold text-muted text-uppercase">
+                Source Platform
+              </label>
+              <select id="sourcePlatform" name="source_platform" class="form-select">
+                <option value="">— Select Originating Platform —</option>
+                <option value="Slack">Slack Workspace</option>
+                <option value="Microsoft Teams">Microsoft Teams</option>
+                <option value="Microsoft Outlook">Microsoft Outlook (Exchange)</option>
+                <option value="Discord">Discord Channel</option>
+                <option value="WhatsApp">WhatsApp Business/Personal</option>
+                <option value="Telegram">Telegram Desktop/Mobile</option>
+                <option value="Signal">Signal Private Messenger</option>
+                <option value="Network PCAP">Network Capture / VPN Dump</option>
+                <option value="Generic Forensics">Generic Communication Export</option>
               </select>
             </div>
 
-            <!-- Notes -->
+            <div class="col-md-6">
+              <label for="acquisitionMethod" class="form-label small fw-bold text-muted text-uppercase">
+                Acquisition Methodology
+              </label>
+              <input type="text" id="acquisitionMethod" name="acquisition_method" class="form-control"
+                     value="Logical Forensics Export" />
+            </div>
+
             <div class="col-12">
-              <label for="notes" class="form-label text-light fw-semibold">Investigator Notes</label>
-              <textarea id="notes" name="notes" class="form-control fc-input" rows="3"
-                        placeholder="Describe what this evidence is and its relevance to the investigation."
-                        maxlength="1000"></textarea>
+              <label for="notes" class="form-label small fw-bold text-muted text-uppercase">
+                Investigator Forensic Notes &amp; Scope
+              </label>
+              <textarea id="notes" name="notes" class="form-control" rows="3"
+                        placeholder="Detail the circumstances of collection, physical media serial, and relevance to the insider threat investigation..."></textarea>
             </div>
           </div>
 
-          <!-- Submit -->
-          <div class="mt-4 d-flex gap-2">
-            <button type="submit" class="btn btn-warning fw-semibold px-4" id="uploadBtn">
-              <i class="bi bi-cloud-upload me-2"></i>Upload &amp; Hash Evidence
-            </button>
-            <a href="{{ url_for('evidence.list_evidence') }}" class="btn btn-outline-secondary">
-              <i class="bi bi-x-circle me-1"></i>Cancel
-            </a>
+          <!-- SUBMIT ACTION -->
+          <div class="mt-4 pt-3 border-top d-flex align-items-center justify-content-between">
+            <span class="text-muted small">
+              <i class="bi bi-shield-lock-fill text-success me-1"></i>
+              Cryptographic block will be automatically appended to ledger.
+            </span>
+            <div class="d-flex gap-2">
+              <a href="{{ url_for('evidence.list_evidence') }}" class="btn btn-outline-secondary btn-sm px-3">
+                Cancel
+              </a>
+              <button type="submit" class="btn btn-primary btn-sm px-4" id="uploadSubmitBtn">
+                <i class="bi bi-cloud-arrow-up-fill me-1"></i>Upload &amp; Seal in Blockchain
+              </button>
+            </div>
           </div>
 
         </form>
       </div>
     </div>
 
-    <!-- What happens after upload -->
-    <div class="fc-panel mt-4">
-      <div class="fc-panel-header">
-        <h6 class="mb-0 text-light fw-semibold">
-          <i class="bi bi-info-circle me-2 text-info"></i>What Happens After Upload?
-        </h6>
-      </div>
-      <div class="fc-panel-body">
-        <div class="row g-3">
-          <div class="col-md-4 text-center">
-            <div class="fc-step-badge mb-2">1</div>
-            <div class="text-warning fw-semibold small">Hash Computed</div>
-            <div class="text-muted small">SHA-256 hash is computed from the file stream before saving.</div>
-          </div>
-          <div class="col-md-4 text-center">
-            <div class="fc-step-badge mb-2">2</div>
-            <div class="text-warning fw-semibold small">Stored Safely</div>
-            <div class="text-muted small">File is saved with a sanitized, UUID-prefixed name. Never executed.</div>
-          </div>
-          <div class="col-md-4 text-center">
-            <div class="fc-step-badge mb-2">3</div>
-            <div class="text-warning fw-semibold small">Custody Logged</div>
-            <div class="text-muted small">A "created" custody event is recorded with timestamp and investigator.</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
   </div>
 </div>
 
-{% endblock %}
-
-{% block extra_js %}
-<script>
-// --- File drop zone interactivity ---
-const dropzone   = document.getElementById('dropzone');
-const fileInput  = document.getElementById('evidenceFile');
-const fileLabel  = document.getElementById('selectedFileName');
-
-fileInput.addEventListener('change', function () {
-  if (this.files.length) {
-    fileLabel.textContent = this.files[0].name + ' (' + formatBytes(this.files[0].size) + ')';
-    dropzone.classList.add('fc-dropzone-active');
-  } else {
-    fileLabel.textContent = 'No file selected';
-    dropzone.classList.remove('fc-dropzone-active');
-  }
-});
-
-dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('fc-dropzone-hover'); });
-dropzone.addEventListener('dragleave', ()  => dropzone.classList.remove('fc-dropzone-hover'));
-dropzone.addEventListener('drop', e => {
-  e.preventDefault();
-  dropzone.classList.remove('fc-dropzone-hover');
-  if (e.dataTransfer.files.length) {
-    fileInput.files = e.dataTransfer.files;
-    fileInput.dispatchEvent(new Event('change'));
-  }
-});
-
-function formatBytes(b) {
-  const units = ['B','KB','MB','GB'];
-  let i = 0;
-  while (b >= 1024 && i < units.length - 1) { b /= 1024; i++; }
-  return b.toFixed(1) + ' ' + units[i];
-}
-
-// Prevent double submit
-document.getElementById('uploadForm').addEventListener('submit', function() {
-  const btn = document.getElementById('uploadBtn');
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Uploading...';
-});
-</script>
 {% endblock %}

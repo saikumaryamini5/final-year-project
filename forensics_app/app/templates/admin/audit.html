@@ -2,34 +2,41 @@
 
 {% block title %}Centralized Audit Log | ForensicChain{% endblock %}
 
-{% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-  <div>
-    <h4 class="text-light fw-bold mb-1"><i class="bi bi-journal-text text-warning me-2"></i>Centralized System Audit Log</h4>
-    <p class="text-muted small mb-0">Immutable Security &amp; Access Event Trail &bull; Real-time Forensic Attribution</p>
-  </div>
-  <div>
-    <a href="{{ url_for('reports.export_full_audit_csv') }}" class="btn btn-outline-success btn-sm">
-      <i class="bi bi-filetype-csv me-1"></i> Export Audit CSV
-    </a>
-    <a href="{{ url_for('reports.export_full_audit_json') }}" class="btn btn-outline-info btn-sm">
-      <i class="bi bi-filetype-json me-1"></i> Export Audit JSON
-    </a>
-  </div>
-</div>
+{% block page_icon %}<i class="bi bi-journal-text text-primary"></i>{% endblock %}
 
-<!-- Filter Bar -->
-<div class="card bg-dark border-secondary mb-4">
+{% block breadcrumb %}
+<div class="fc-breadcrumb">
+  <a href="{{ url_for('main.dashboard') }}"><i class="bi bi-house-door me-1"></i>Home</a>
+  <i class="bi bi-chevron-right small text-muted"></i>
+  <span class="active">Centralized Audit Log</span>
+</div>
+{% endblock %}
+
+{% block page_actions %}
+<div class="d-flex align-items-center gap-2">
+  <a href="{{ url_for('reports.export_full_audit_csv') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-filetype-csv me-1"></i>Export CSV
+  </a>
+  <a href="{{ url_for('reports.export_full_audit_json') }}" class="btn btn-primary btn-sm">
+    <i class="bi bi-filetype-json me-1"></i>Export JSON
+  </a>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<!-- FILTER TOOLBAR -->
+<div class="card mb-4">
   <div class="card-body p-3">
     <form method="GET" action="{{ url_for('admin.audit_logs') }}" class="row g-2 align-items-center">
       <div class="col-md-3">
-        <input type="text" name="user" class="form-control form-control-sm bg-black border-secondary text-light" placeholder="Filter by User / Actor..." value="{{ user_filter }}">
+        <input type="text" name="user" class="form-control form-control-sm" placeholder="Filter by User / Actor..." value="{{ user_filter }}">
       </div>
       <div class="col-md-4">
-        <input type="text" name="action" class="form-control form-control-sm bg-black border-secondary text-light" placeholder="Filter by Action (e.g. LOGIN, EVIDENCE, PERMISSION)..." value="{{ action_filter }}">
+        <input type="text" name="action" class="form-control form-control-sm" placeholder="Filter by Action (e.g. LOGIN, EVIDENCE)..." value="{{ action_filter }}">
       </div>
       <div class="col-md-3">
-        <select name="result" class="form-select form-select-sm bg-black border-secondary text-light">
+        <select name="result" class="form-select form-select-sm">
           <option value="">All Results</option>
           <option value="SUCCESS" {% if result_filter == 'SUCCESS' %}selected{% endif %}>SUCCESS</option>
           <option value="FAILURE" {% if result_filter == 'FAILURE' %}selected{% endif %}>FAILURE</option>
@@ -37,60 +44,70 @@
         </select>
       </div>
       <div class="col-md-2 d-flex gap-1">
-        <button type="submit" class="btn btn-warning btn-sm text-dark fw-semibold w-100"><i class="bi bi-search me-1"></i> Filter</button>
-        <a href="{{ url_for('admin.audit_logs') }}" class="btn btn-secondary btn-sm" title="Clear Filters"><i class="bi bi-x-circle"></i></a>
+        <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search me-1"></i>Filter</button>
+        <a href="{{ url_for('admin.audit_logs') }}" class="btn btn-outline-secondary btn-sm" title="Clear Filters"><i class="bi bi-x-circle"></i></a>
       </div>
     </form>
   </div>
 </div>
 
-<!-- Logs Table -->
-<div class="card bg-dark border-secondary shadow-sm">
+<!-- AUDIT LOGS MASTER TABLE -->
+<div class="card">
+  <div class="card-header">
+    <span class="fw-bold small text-uppercase text-muted tracking-wide">
+      <i class="bi bi-journal-text text-primary me-2"></i>Security &amp; Forensic Audit Trail
+    </span>
+    <span class="badge bg-light text-primary border">{{ logs.total }} Recorded Events</span>
+  </div>
+
   <div class="card-body p-0">
     <div class="table-responsive">
-      <table class="table table-dark table-hover mb-0 align-middle" style="font-size:0.85rem;">
+      <table class="table table-hover align-middle mb-0 small">
         <thead>
-          <tr class="border-secondary text-secondary small text-uppercase">
+          <tr>
             <th class="ps-3">Event ID</th>
             <th>Timestamp (UTC)</th>
-            <th>User / Actor</th>
-            <th>Action</th>
+            <th>Authorized Actor</th>
+            <th>Action Code</th>
             <th>Target Resource</th>
-            <th>Result</th>
-            <th>IP Address</th>
-            <th class="pe-3">Metadata</th>
+            <th>Result Status</th>
+            <th>Severity</th>
+            <th>Details Narrative</th>
           </tr>
         </thead>
         <tbody>
-          {% for log in logs %}
-          <tr class="border-secondary">
-            <td class="ps-3 font-mono text-warning small">{{ log.event_id }}</td>
-            <td class="font-mono text-muted small">{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
-            <td class="fw-semibold text-light">{{ log.user_id }}</td>
-            <td><span class="badge bg-secondary font-mono">{{ log.action }}</span></td>
-            <td class="text-info font-mono small text-truncate" style="max-width:180px;">{{ log.target_resource }}</td>
+          {% for log in logs.items %}
+          <tr>
+            <td class="ps-3 font-mono text-muted small">#{{ log.id }}</td>
+            <td class="font-mono text-muted text-nowrap">{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+            <td class="fw-semibold text-dark">
+              <i class="bi bi-person text-muted me-1"></i>{{ log.user_id or (log.user.username if log.user else 'System') }}
+            </td>
+            <td><span class="badge bg-light text-dark border">{{ log.action }}</span></td>
+            <td><code class="text-primary small">{{ log.target_resource or '—' }}</code></td>
             <td>
-              <span class="badge bg-{% if log.result == 'SUCCESS' %}success{% elif log.result == 'DENIED' %}danger{% else %}warning text-dark{% endif %}">
-                {{ log.result }}
+              <span class="badge {% if log.status == 'SUCCESS' %}bg-success-subtle text-success border border-success-subtle{% elif log.status == 'FAILURE' %}bg-danger-subtle text-danger border border-danger-subtle{% else %}bg-warning-subtle text-warning border border-warning-subtle{% endif %}">
+                {{ log.status }}
               </span>
             </td>
-            <td class="font-mono text-muted small">{{ log.ip_address or '127.0.0.1' }}</td>
-            <td class="pe-3">
-              {% if log.metadata_json %}
-                <span class="font-mono text-muted small text-truncate d-inline-block" style="max-width:200px;" title="{{ log.metadata_json }}">
-                  {{ log.metadata_json }}
-                </span>
-              {% else %}
-                <span class="text-muted small">&mdash;</span>
-              {% endif %}
+            <td>
+              <span class="badge {% if log.severity == 'CRITICAL' %}bg-danger{% elif log.severity == 'WARNING' %}bg-warning text-dark{% else %}bg-light text-muted border{% endif %}">
+                {{ log.severity or 'INFO' }}
+              </span>
+            </td>
+            <td class="text-muted text-truncate" style="max-width: 240px;" title="{{ log.details }}">
+              {{ log.details or '—' }}
             </td>
           </tr>
           {% else %}
-          <tr><td colspan="8" class="text-center py-4 text-muted">No audit events match the specified filter criteria.</td></tr>
+          <tr>
+            <td colspan="8" class="text-center text-muted py-5">No audit events matched the filter.</td>
+          </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
   </div>
 </div>
+
 {% endblock %}

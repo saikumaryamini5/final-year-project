@@ -1,47 +1,69 @@
 {% extends "base.html" %}
-{% block page_icon %}<i class="bi bi-gear me-2 text-warning"></i>{% endblock %}
+{% block title %}System Settings &amp; Architecture | ForensicChain{% endblock %}
+{% block page_icon %}<i class="bi bi-gear me-2 text-primary"></i>{% endblock %}
 
 {% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="fw-bold mb-1" style="color: var(--fc-text);">
+      <i class="bi bi-sliders text-primary me-2"></i>System Settings &amp; Architecture Specs
+    </h4>
+    <p class="text-muted small mb-0">Platform Runtime Configuration, Forensic Modules &amp; Compliance Controls</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('admin.security_dashboard') }}" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-shield-lock me-1"></i>Security Audit
+    </a>
+    <a href="{{ url_for('admin.backup_manager') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-archive me-1"></i>Backups
+    </a>
+  </div>
+</div>
+
 <div class="row g-4">
   <div class="col-lg-8">
-    <div class="fc-panel">
-      <div class="fc-panel-header">
-        <h6 class="mb-0 text-light fw-semibold">
-          <i class="bi bi-info-circle me-2 text-warning"></i>Application Configuration
-        </h6>
+    <!-- App Config Card -->
+    <div class="fc-card mb-4">
+      <div class="fc-card-header d-flex justify-content-between align-items-center">
+        <span class="fc-card-title">
+          <i class="bi bi-info-circle me-2 text-primary"></i>Active Runtime Configuration
+        </span>
+        <span class="badge" style="background: var(--fc-secondary); color: var(--fc-primary); font-weight:600;">
+          Environment Active
+        </span>
       </div>
-      <div class="fc-panel-body">
-        <table class="table fc-detail-table mb-0">
+      <div class="fc-card-body p-0">
+        <table class="table fc-table mb-0 align-middle">
           <tbody>
             <tr>
-              <td class="text-muted" style="width:220px;">Application Name</td>
-              <td class="text-light fw-semibold">{{ app_config.APP_NAME }}</td>
+              <td class="text-muted ps-3" style="width:220px;">Application Name</td>
+              <td class="fw-bold pe-3" style="color: var(--fc-text);">{{ app_config.APP_NAME }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Version</td>
-              <td><span class="badge bg-warning text-dark">{{ app_config.APP_VERSION }}</span></td>
+              <td class="text-muted ps-3">Version</td>
+              <td class="pe-3"><span class="badge" style="background: var(--fc-secondary); color: var(--fc-primary); font-weight: 700;">{{ app_config.APP_VERSION }}</span></td>
             </tr>
             <tr>
-              <td class="text-muted">Organization</td>
-              <td class="text-light">{{ app_config.ORGANIZATION }}</td>
+              <td class="text-muted ps-3">Organization</td>
+              <td class="pe-3 fw-semibold" style="color: var(--fc-text);">{{ app_config.ORGANIZATION }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Max Upload Size</td>
-              <td class="text-light">{{ app_config.MAX_CONTENT_LENGTH_MB }} MB</td>
+              <td class="text-muted ps-3">Max Upload Size</td>
+              <td class="pe-3" style="color: var(--fc-text);">{{ app_config.MAX_CONTENT_LENGTH_MB }} MB</td>
             </tr>
             <tr>
-              <td class="text-muted">Upload Folder</td>
-              <td class="font-mono text-muted small">{{ app_config.UPLOAD_FOLDER }}</td>
+              <td class="text-muted ps-3">Uploads Directory</td>
+              <td class="font-mono text-muted small pe-3">{{ app_config.UPLOAD_FOLDER }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Database</td>
-              <td class="font-mono text-muted small">{{ app_config.DATABASE_URI }}</td>
+              <td class="text-muted ps-3">Database URI</td>
+              <td class="font-mono text-muted small pe-3">{{ app_config.DATABASE_URI }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Allowed File Types</td>
-              <td>
+              <td class="text-muted ps-3">Allowed File Types</td>
+              <td class="pe-3">
                 {% for ext in app_config.ALLOWED_EXTENSIONS %}
-                <span class="badge bg-secondary font-mono me-1 mb-1">.{{ ext }}</span>
+                <span class="badge font-mono me-1 mb-1" style="background: #F1F5F9; color: #475569; border: 1px solid var(--fc-border);">.{{ ext }}</span>
                 {% endfor %}
               </td>
             </tr>
@@ -50,54 +72,56 @@
       </div>
     </div>
 
-    <!-- Phase Status -->
-    <div class="fc-panel mt-4">
-      <div class="fc-panel-header">
-        <h6 class="mb-0 text-light fw-semibold">
-          <i class="bi bi-kanban me-2 text-warning"></i>Development Phase Status
-        </h6>
+    <!-- Platform Architecture & Core Modules -->
+    <div class="fc-card">
+      <div class="fc-card-header">
+        <span class="fc-card-title">
+          <i class="bi bi-layers-fill me-2 text-primary"></i>Platform Architecture Modules
+        </span>
       </div>
-      <div class="fc-panel-body">
-        <div class="fc-phase-item fc-phase-done">
-          <div class="fc-phase-badge">✓</div>
-          <div>
-            <div class="text-light fw-semibold">Phase 1 — Project Foundation</div>
-            <div class="text-muted small">Flask app, SQLite DB, dashboard, navigation, evidence upload, SHA-256 hashing, custody log structure.</div>
+      <div class="fc-card-body p-4">
+        <div class="d-flex flex-column gap-3">
+          <div class="d-flex align-items-start gap-3 p-3 rounded" style="background: #F8FAFC; border: 1px solid var(--fc-border);">
+            <div class="d-flex align-items-center justify-content-center rounded-circle text-success" style="width: 32px; height: 32px; background: #DCFCE7; font-weight: bold;">✓</div>
+            <div>
+              <div class="fw-bold" style="color: var(--fc-text);">Evidence Ingestion &amp; Baseline Integrity</div>
+              <div class="text-muted small">Sandboxed upload, UUID storage, SHA-256 baseline hashing, read-only filesystem locks, and isolated working copies.</div>
+            </div>
           </div>
-        </div>
-        <div class="fc-phase-item fc-phase-done">
-          <div class="fc-phase-badge">✓</div>
-          <div>
-            <div class="text-light fw-semibold">Phase 2 — Cryptographic Chain-of-Custody</div>
-            <div class="text-muted small">Local SHA-256 hash-linked ledger, genesis block, tamper-evident verification engine, block inspection.</div>
+          <div class="d-flex align-items-start gap-3 p-3 rounded" style="background: #F8FAFC; border: 1px solid var(--fc-border);">
+            <div class="d-flex align-items-center justify-content-center rounded-circle text-success" style="width: 32px; height: 32px; background: #DCFCE7; font-weight: bold;">✓</div>
+            <div>
+              <div class="fw-bold" style="color: var(--fc-text);">Cryptographic Chain-of-Custody Ledger</div>
+              <div class="text-muted small">Sequential SHA-256 block hashing, genesis block #0, link integrity verification, and tamper detection engine.</div>
+            </div>
           </div>
-        </div>
-        <div class="fc-phase-item fc-phase-done">
-          <div class="fc-phase-badge">✓</div>
-          <div>
-            <div class="text-light fw-semibold">Phase 3 — Forensic Integrity &amp; Audit Reporting</div>
-            <div class="text-muted small">SHA-256 re-verification, original vs candidate comparison, custody timeline, JSON/CSV audit export, court-ready PDF reports.</div>
+          <div class="d-flex align-items-start gap-3 p-3 rounded" style="background: #F8FAFC; border: 1px solid var(--fc-border);">
+            <div class="d-flex align-items-center justify-content-center rounded-circle text-success" style="width: 32px; height: 32px; background: #DCFCE7; font-weight: bold;">✓</div>
+            <div>
+              <div class="fw-bold" style="color: var(--fc-text);">Forensic Re-Verification &amp; Differential Analysis</div>
+              <div class="text-muted small">Live disk re-hashing vs stored baseline, byte-level comparative analysis, RFC 4180 CSV/JSON audit export, and court-ready PDF generation.</div>
+            </div>
           </div>
-        </div>
-        <div class="fc-phase-item fc-phase-done">
-          <div class="fc-phase-badge">✓</div>
-          <div>
-            <div class="text-light fw-semibold">Phase 4 — Advanced Forensic Investigation &amp; Insider Threat Detection</div>
-            <div class="text-muted small">Multi-source artifact extraction (WhatsApp, Telegram, EML, CSV), behavioral risk scoring (0-100), cross-platform correlation, case management, and investigation PDF reports.</div>
+          <div class="d-flex align-items-start gap-3 p-3 rounded" style="background: #F8FAFC; border: 1px solid var(--fc-border);">
+            <div class="d-flex align-items-center justify-content-center rounded-circle text-success" style="width: 32px; height: 32px; background: #DCFCE7; font-weight: bold;">✓</div>
+            <div>
+              <div class="fw-bold" style="color: var(--fc-text);">Messaging Artifact Extraction &amp; Insider Threat Detection</div>
+              <div class="text-muted small">Multi-source parser (WhatsApp, Telegram, EML, CSV, Discord, Slack), behavioral heuristics, 0–100 threat scoring, and cross-platform correlation.</div>
+            </div>
           </div>
-        </div>
-        <div class="fc-phase-item fc-phase-done">
-          <div class="fc-phase-badge">✓</div>
-          <div>
-            <div class="text-light fw-semibold">Phase 5 — Advanced Forensic Intelligence &amp; Investigation Visualization</div>
-            <div class="text-muted small">Interactive relationship graph (Vis.js Network), data-exfiltration pathway reconstruction, behavioral analytics, multi-case correlation, and 16-section court-ready forensic reports.</div>
+          <div class="d-flex align-items-start gap-3 p-3 rounded" style="background: #F8FAFC; border: 1px solid var(--fc-border);">
+            <div class="d-flex align-items-center justify-content-center rounded-circle text-success" style="width: 32px; height: 32px; background: #DCFCE7; font-weight: bold;">✓</div>
+            <div>
+              <div class="fw-bold" style="color: var(--fc-text);">Relationship Graph &amp; Exfiltration Pathways</div>
+              <div class="text-muted small">Interactive Vis.js relationship graph, 4-stage data exfiltration reconstructor, statistical baseline analytics, and multi-case correlation.</div>
+            </div>
           </div>
-        </div>
-        <div class="fc-phase-item fc-phase-pending">
-          <div class="fc-phase-badge">6</div>
-          <div>
-            <div class="text-light fw-semibold">Phase 6 — Distributed Multi-Party Ledger <span class="badge bg-secondary ms-1">Planned</span></div>
-            <div class="text-muted small">Hyperledger Fabric network integration, smart contracts, multi-organization consensus verification.</div>
+          <div class="d-flex align-items-start gap-3 p-3 rounded" style="background: #F8FAFC; border: 1px solid var(--fc-border);">
+            <div class="d-flex align-items-center justify-content-center rounded-circle text-success" style="width: 32px; height: 32px; background: #DCFCE7; font-weight: bold;">✓</div>
+            <div>
+              <div class="fw-bold" style="color: var(--fc-text);">Zero-Trust Access Control &amp; RSA Digital Signing</div>
+              <div class="text-muted small">Multi-factor email OTP, 2048-bit RSA PKCS#1 v1.5 report signing with trusted key registry, backward-hash chained audit logs, and path-traversal-defended disaster recovery.</div>
+            </div>
           </div>
         </div>
       </div>
@@ -105,22 +129,41 @@
   </div>
 
   <div class="col-lg-4">
-    <div class="fc-panel">
-      <div class="fc-panel-header">
-        <h6 class="mb-0 text-light fw-semibold">
-          <i class="bi bi-shield-exclamation me-2 text-warning"></i>Security Notice
-        </h6>
+    <!-- Security & Compliance Notice -->
+    <div class="fc-card mb-4">
+      <div class="fc-card-header">
+        <span class="fc-card-title">
+          <i class="bi bi-shield-check me-2 text-primary"></i>Security &amp; Admissibility
+        </span>
       </div>
-      <div class="fc-panel-body">
-        <div class="text-muted small">
-          <ul class="ps-3">
-            <li class="mb-2">This is a <strong class="text-warning">research prototype</strong>. Do not use in production without proper security review.</li>
-            <li class="mb-2">Change the <code>SECRET_KEY</code> in <code>config.py</code> before any real deployment.</li>
-            <li class="mb-2">All test data is <strong class="text-warning">entirely synthetic</strong>. No real personal or corporate data is used.</li>
-            <li class="mb-2">Blockchain verification is <strong class="text-warning">not yet implemented</strong>. Chain-of-custody records are stored in SQLite only.</li>
-            <li>Uploaded files are stored safely and are <strong class="text-warning">never executed</strong>.</li>
-          </ul>
-        </div>
+      <div class="fc-card-body p-4 small text-muted">
+        <ul class="ps-3 mb-0">
+          <li class="mb-2">Evidence files are strictly ingested in <strong class="text-dark">read-only mode</strong> (Windows read-only attribute / POSIX 0440).</li>
+          <li class="mb-2">Dynamic re-verification recalculates cryptographic SHA-256 digests in isolated memory streams without modifying disk contents.</li>
+          <li class="mb-2">Blockchain ledger records are <strong class="text-dark">append-only</strong>; backward block hashes prevent undetected ledger tampering.</li>
+          <li class="mb-2">All administrative actions, session authentications, and export operations are logged into a <strong class="text-dark">hash-chained audit trail</strong>.</li>
+          <li>Digital forensic reports are signed using <strong class="text-dark">2048-bit RSA PKCS#1 v1.5</strong> keypairs verifiable by external auditors.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Quick Links -->
+    <div class="fc-card">
+      <div class="fc-card-header">
+        <span class="fc-card-title">
+          <i class="bi bi-link-45deg me-2 text-primary"></i>Quick Actions
+        </span>
+      </div>
+      <div class="fc-card-body p-3 d-flex flex-column gap-2">
+        <a href="{{ url_for('custody.verify_blockchain') }}" class="btn btn-outline-primary btn-sm text-start">
+          <i class="bi bi-shield-check me-2"></i>Run Blockchain Full Audit
+        </a>
+        <a href="{{ url_for('reports.verify_report_signature') }}" class="btn btn-outline-secondary btn-sm text-start">
+          <i class="bi bi-patch-check me-2"></i>Verify Report Cryptographic Signature
+        </a>
+        <a href="{{ url_for('help_page') }}" class="btn btn-outline-secondary btn-sm text-start">
+          <i class="bi bi-question-circle me-2"></i>Open Investigator Handbook
+        </a>
       </div>
     </div>
   </div>

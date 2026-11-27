@@ -2,13 +2,15 @@
 {% block title %}Bad Request (400) | ForensicChain{% endblock %}
 {% block content %}
 <div class="row justify-content-center pt-5">
-  <div class="col-md-6 text-center">
-    <div class="p-4 bg-dark border border-warning rounded shadow-lg">
-      <i class="bi bi-exclamation-triangle fs-1 text-warning"></i>
-      <h3 class="text-light fw-bold mt-2">400 &mdash; Bad Request</h3>
-      <p class="text-muted">The server could not process the request. {{ error or 'CSRF token missing or invalid.' }}</p>
-      <div class="mt-4">
-        <a href="{{ url_for('main.dashboard') }}" class="btn btn-warning btn-sm text-dark fw-semibold">
+  <div class="col-md-6 col-lg-5 text-center">
+    <div class="fc-card p-5">
+      <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 64px; height: 64px; background: #FEF3C7; color: #D97706; font-size: 2rem;">
+        <i class="bi bi-exclamation-triangle"></i>
+      </div>
+      <h4 class="fw-bold mb-2" style="color: var(--fc-text);">400 &mdash; Bad Request</h4>
+      <p class="text-muted small mb-4">The server could not process the request. {{ error or 'CSRF token missing or request invalid.' }}</p>
+      <div>
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-primary btn-sm">
           <i class="bi bi-house-door-fill me-1"></i> Return to Dashboard
         </a>
       </div>

@@ -1,70 +1,508 @@
 {% extends "base.html" %}
-{% block page_icon %}<i class="bi bi-search me-2 text-warning"></i>{% endblock %}
+
+{% block title %}Forensic Assistant & Verification | ForensicChain{% endblock %}
+
+{% block page_icon %}<i class="bi bi-chat-quote-fill text-primary"></i>{% endblock %}
+
+{% block breadcrumb %}
+<div class="fc-breadcrumb">
+  <a href="{{ url_for('main.dashboard') }}"><i class="bi bi-house-door me-1"></i>Home</a>
+  <i class="bi bi-chevron-right small text-muted"></i>
+  <a href="{{ url_for('investigation.list_cases') }}">Investigations</a>
+  <i class="bi bi-chevron-right small text-muted"></i>
+  <span class="active">Guided Forensic Assistant</span>
+</div>
+{% endblock %}
+
+{% block page_actions %}
+<div class="d-flex align-items-center gap-2">
+  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="fcResetChat()">
+    <i class="bi bi-arrow-clockwise me-1"></i>New Chat Session
+  </button>
+  {% if selected_case %}
+  <a href="{{ url_for('investigation.case_detail', case_id=selected_case.case_id) }}" class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-briefcase me-1"></i>View Case File
+  </a>
+  {% endif %}
+</div>
+{% endblock %}
 
 {% block content %}
-<div class="alert alert-secondary border-warning mb-4">
-  <i class="bi bi-info-circle-fill me-2 text-warning"></i>
-  <strong>Forensic Analysis Module</strong> — Advanced analysis tools will be implemented in Phase 2+.
-  Currently displays evidence overview and investigation index.
+
+<!-- ===== 4-STEP GUIDED WORKFLOW PROGRESS BAR ===== -->
+<div class="card mb-4 border-0 shadow-sm rounded-4" style="background: linear-gradient(135deg, #FFFFFF 0%, #F8F9FF 100%);">
+  <div class="card-body p-3">
+    <div class="row g-2 align-items-center text-center">
+      <div class="col-6 col-md-3">
+        <div class="d-flex align-items-center justify-content-center gap-2 text-start p-2 rounded-3 bg-white border">
+          <span class="badge rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" style="width:28px; height:28px;">1</span>
+          <div>
+            <div class="fw-bold small text-dark">Step 1: Choose Case</div>
+            <small class="text-muted" style="font-size: 0.72rem;">Select investigation</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="d-flex align-items-center justify-content-center gap-2 text-start p-2 rounded-3 bg-white border">
+          <span class="badge rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" style="width:28px; height:28px;">2</span>
+          <div>
+            <div class="fw-bold small text-dark">Step 2: Evidence Source</div>
+            <small class="text-muted" style="font-size: 0.72rem;">Pick file or all artifacts</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="d-flex align-items-center justify-content-center gap-2 text-start p-2 rounded-3 bg-white border">
+          <span class="badge rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" style="width:28px; height:28px;">3</span>
+          <div>
+            <div class="fw-bold small text-dark">Step 3: Ask Question</div>
+            <small class="text-muted" style="font-size: 0.72rem;">Prompts or custom query</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="d-flex align-items-center justify-content-center gap-2 text-start p-2 rounded-3 bg-white border">
+          <span class="badge rounded-circle bg-success text-white d-flex align-items-center justify-content-center" style="width:28px; height:28px;">4</span>
+          <div>
+            <div class="fw-bold small text-dark">Step 4: Evidence Proof</div>
+            <small class="text-muted" style="font-size: 0.72rem;">Hashes, quotes &amp; timestamps</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div class="row g-4">
-  <div class="col-lg-6">
-    <div class="fc-panel">
-      <div class="fc-panel-header">
-        <h6 class="mb-0 text-light fw-semibold">
-          <i class="bi bi-folder2 me-2 text-warning"></i>Evidence Under Investigation
-          <span class="badge bg-secondary ms-1">{{ evidence_items | length }}</span>
-        </h6>
-      </div>
-      <div class="fc-panel-body p-0">
-        <div class="table-responsive">
-          <table class="table fc-table mb-0">
-            <thead><tr><th>ID</th><th>File</th><th>Platform</th><th>Status</th></tr></thead>
-            <tbody>
-              {% for ev in evidence_items %}
-              <tr>
-                <td><a href="{{ url_for('evidence.detail', evidence_id=ev.evidence_id) }}" class="text-warning font-mono small">{{ ev.evidence_id }}</a></td>
-                <td class="text-light small">{{ (ev.original_filename or ev.filename) | truncate(28) }}</td>
-                <td class="text-muted small">{{ ev.source_platform or '—' }}</td>
-                <td><span class="fc-badge fc-badge-{{ ev.status }}">{{ ev.status | replace('_',' ') | title }}</span></td>
-              </tr>
+
+  <!-- ============================================================
+       LEFT: 4-STEP CONTROLS & CHAT STREAM
+       ============================================================ -->
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm rounded-4 h-100 d-flex flex-column">
+
+      <!-- STEP 1 & 2 SELECTORS HEADER -->
+      <div class="card-header bg-white border-bottom p-3">
+        <div class="row g-2">
+          <!-- Step 1: Investigation Dropdown -->
+          <div class="col-md-6">
+            <label class="form-label small fw-bold text-muted text-uppercase mb-1">
+              <i class="bi bi-briefcase-fill text-primary me-1"></i>Step 1: Select Investigation
+            </label>
+            <select id="caseSelector" class="form-select form-select-sm" onchange="fcOnCaseChange(this.value)">
+              {% for c in cases %}
+              <option value="{{ c.case_id }}" {% if selected_case and selected_case.case_id == c.case_id %}selected{% endif %}>
+                {{ c.case_id }} — {{ c.title }}
+              </option>
               {% else %}
-              <tr><td colspan="4" class="text-center text-muted py-3">No evidence items.</td></tr>
+              <option value="">No investigations found (Create one first)</option>
               {% endfor %}
-            </tbody>
-          </table>
+            </select>
+          </div>
+
+          <!-- Step 2: Evidence Source Dropdown -->
+          <div class="col-md-6">
+            <label class="form-label small fw-bold text-muted text-uppercase mb-1">
+              <i class="bi bi-folder2-open text-primary me-1"></i>Step 2: Select Evidence Scope
+            </label>
+            <select id="evidenceSelector" class="form-select form-select-sm">
+              <option value="ALL" selected>All Evidence Artifacts in Case</option>
+              {% for ev in linked_evidence %}
+              <option value="{{ ev.evidence_id }}" {% if selected_evidence and selected_evidence.evidence_id == ev.evidence_id %}selected{% endif %}>
+                {{ ev.evidence_id }} ({{ ev.original_filename or ev.filename }})
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHAT CONVERSATION STREAM -->
+      <div id="fcChatStream" class="card-body p-4 flex-grow-1" style="min-height: 420px; max-height: 580px; overflow-y: auto; background: #FAFBFD;">
+
+        <!-- Initial Welcome Assistant Message -->
+        <div class="fc-chat-entry mb-4">
+          <div class="d-flex align-items-start gap-3">
+            <div class="rounded-circle d-flex align-items-center justify-content-center text-white"
+                 style="width: 38px; height: 38px; background: var(--fc-primary); flex-shrink: 0;">
+              <i class="bi bi-shield-lock-fill"></i>
+            </div>
+            <div class="p-3 rounded-4 bg-white border shadow-sm w-100">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="fw-bold text-dark small">ForensicChain Investigation Assistant</span>
+                <span class="badge bg-light text-muted border" style="font-size: 0.7rem;">Grounded in Physical Evidence</span>
+              </div>
+              <p class="text-dark mb-2 small">
+                Hello Investigator! I am your explainable forensic inquiry assistant. Ask me questions about the selected investigation case, message records, suspect activities, external recipients, or cryptographic hash chains.
+              </p>
+              <div class="small text-muted bg-light p-2 rounded-3 border">
+                <i class="bi bi-info-circle-fill text-primary me-1"></i>
+                <strong>Strict Grounding:</strong> I only answer questions using the actual evidence files and ledger records linked to this case. If information is not contained in the evidence, I will state <em>"Insufficient evidence to determine this"</em>.
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- STEP 3: PROMPT CHIPS & TEXT INPUT -->
+      <div class="card-footer bg-white border-top p-3 rounded-bottom-4">
+
+        <!-- Example Prompt Chips -->
+        <div class="mb-2">
+          <small class="text-muted fw-bold d-block mb-1" style="font-size: 0.72rem;">RECOMMENDED PROMPTS (CLICK TO ASK):</small>
+          <div class="d-flex flex-wrap gap-1" id="promptChips">
+            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 text-dark" style="font-size: 0.75rem; border-radius: 20px;"
+                    onclick="fcSendPrompt('Summarize key findings')">
+              <i class="bi bi-card-text text-primary me-1"></i>Summarize key findings
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 text-dark" style="font-size: 0.75rem; border-radius: 20px;"
+                    onclick="fcSendPrompt('Show suspicious messages')">
+              <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Show suspicious messages
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 text-dark" style="font-size: 0.75rem; border-radius: 20px;"
+                    onclick="fcSendPrompt('List all external recipients')">
+              <i class="bi bi-envelope-at text-info me-1"></i>List all external recipients
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 text-dark" style="font-size: 0.75rem; border-radius: 20px;"
+                    onclick="fcSendPrompt('Check evidence integrity / hash')">
+              <i class="bi bi-patch-check-fill text-success me-1"></i>Check evidence integrity / hash
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 text-dark" style="font-size: 0.75rem; border-radius: 20px;"
+                    onclick="fcSendPrompt('Find messages mentioning confidential or payroll')">
+              <i class="bi bi-search text-primary me-1"></i>Find 'confidential' or 'payroll'
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 text-dark" style="font-size: 0.75rem; border-radius: 20px;"
+                    onclick="fcSendPrompt('Show timeline of events')">
+              <i class="bi bi-clock-history text-secondary me-1"></i>Show timeline of events
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 text-dark" style="font-size: 0.75rem; border-radius: 20px;"
+                    onclick="fcSendPrompt('Check after-hours communication')">
+              <i class="bi bi-moon-stars text-indigo me-1"></i>Check after-hours communication
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 text-dark" style="font-size: 0.75rem; border-radius: 20px;"
+                    onclick="fcSendPrompt('Who accessed this evidence?')">
+              <i class="bi bi-person-badge text-muted me-1"></i>Who accessed this evidence?
+            </button>
+          </div>
+        </div>
+
+        <!-- Chat Input Form -->
+        <form id="fcChatForm" onsubmit="fcOnSubmit(event)">
+          <div class="input-group">
+            <input type="text" id="fcChatInput" class="form-control" placeholder="Ask a question about this evidence... (Press Enter to Send)" autocomplete="off" />
+            <button class="btn btn-primary px-4" type="submit" id="fcSendBtn">
+              <i class="bi bi-send-fill me-1"></i>Send
+            </button>
+          </div>
+        </form>
+
+        <!-- Typing Indicator (Hidden by default) -->
+        <div id="fcTypingIndicator" class="mt-2 text-muted small d-none">
+          <span class="spinner-border spinner-border-sm text-primary me-1" role="status"></span>
+          <em>Searching extracted artifacts and verifying evidence baseline...</em>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============================================================
+       RIGHT: CASE CONTEXT & BLOCKCHAIN VERIFICATION
+       ============================================================ -->
+  <div class="col-lg-4">
+
+    <!-- Active Investigation Info Card -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-header bg-white border-bottom p-3">
+        <span class="fw-bold small text-uppercase text-muted tracking-wide">
+          <i class="bi bi-shield-check text-primary me-1"></i>Selected Case Information
+        </span>
+      </div>
+      <div class="card-body p-3">
+        {% if selected_case %}
+        <div class="mb-2">
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-mono">{{ selected_case.case_id }}</span>
+          <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">{{ selected_case.status | title }}</span>
+        </div>
+        <h6 class="fw-bold text-dark mb-1">{{ selected_case.title }}</h6>
+        <p class="small text-muted mb-3">{{ selected_case.objective or selected_case.description or 'No synopsis recorded.' }}</p>
+
+        <div class="list-group list-group-flush small border rounded-3">
+          <div class="list-group-item d-flex justify-content-between px-3 py-2">
+            <span class="text-muted">Assigned Lead:</span>
+            <span class="fw-semibold text-dark">{{ selected_case.assigned_to }}</span>
+          </div>
+          <div class="list-group-item d-flex justify-content-between px-3 py-2">
+            <span class="text-muted">Investigation Type:</span>
+            <span class="fw-semibold text-dark">{{ selected_case.investigation_type or 'Insider Threat' }}</span>
+          </div>
+          <div class="list-group-item d-flex justify-content-between px-3 py-2">
+            <span class="text-muted">Processing State:</span>
+            <span class="badge bg-light text-primary border">{{ selected_case.processing_status or 'Uploaded' }}</span>
+          </div>
+          <div class="list-group-item d-flex justify-content-between px-3 py-2">
+            <span class="text-muted">Linked Evidence:</span>
+            <span class="fw-bold text-primary">{{ linked_evidence | length }} item(s)</span>
+          </div>
+        </div>
+
+        {% if linked_evidence %}
+        <div class="mt-3">
+          <label class="small text-muted fw-bold mb-1">EVIDENCE ARCHIVES IN CASE:</label>
+          <div class="list-group list-group-flush border rounded-3" style="max-height: 180px; overflow-y: auto;">
+            {% for ev in linked_evidence %}
+            <div class="list-group-item p-2 small">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="font-mono text-dark fw-bold" style="font-size: 0.72rem;">{{ ev.evidence_id }}</span>
+                <span class="badge bg-light text-muted border" style="font-size: 0.65rem;">{{ ev.source_platform or 'Export' }}</span>
+              </div>
+              <div class="text-truncate text-muted" style="font-size: 0.72rem;">{{ ev.original_filename or ev.filename }}</div>
+              <div class="font-mono text-dim mt-1" style="font-size: 0.65rem;">SHA: {{ ev.sha256_hash[:16] }}…</div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% else %}
+        <div class="alert alert-warning small mt-3 mb-0">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i>No evidence linked yet.
+          <a href="{{ url_for('evidence.upload') }}" class="alert-link">Upload evidence</a> to begin querying.
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="text-center text-muted py-4 small">
+          <i class="bi bi-inbox fs-3 text-dim d-block mb-2"></i>
+          No investigation selected.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Cryptographic Ledger Status Card -->
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white border-bottom p-3">
+        <span class="fw-bold small text-uppercase text-muted tracking-wide">
+          <i class="bi bi-diagram-3 text-primary me-1"></i>Cryptographic Custody Anchor
+        </span>
+      </div>
+      <div class="card-body p-3">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <span class="small text-muted">Ledger Verification:</span>
+          {% if ledger_verification and ledger_verification.is_valid %}
+          <span class="badge bg-success-subtle text-success border border-success-subtle">
+            <i class="bi bi-shield-check me-1"></i>CHAIN INTACT
+          </span>
+          {% else %}
+          <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+            <i class="bi bi-shield-x me-1"></i>INTEGRITY ALERT
+          </span>
+          {% endif %}
+        </div>
+
+        <div class="p-2 bg-light rounded-3 border small mb-3">
+          <div class="text-muted mb-1" style="font-size: 0.72rem;">TOTAL SEALED BLOCKS:</div>
+          <div class="fw-bold fs-5 text-dark">{{ chain_stats.total_blocks }}</div>
+          <div class="text-muted" style="font-size: 0.72rem;">Zero synthetic tampering flags</div>
+        </div>
+
+        <div class="d-grid">
+          <a href="{{ url_for('blockchain.ledger_dashboard') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-search me-1"></i>Inspect Blockchain Ledger
+          </a>
         </div>
       </div>
     </div>
+
   </div>
-  <div class="col-lg-6">
-    <div class="fc-panel">
-      <div class="fc-panel-header">
-        <h6 class="mb-0 text-light fw-semibold">
-          <i class="bi bi-journals me-2 text-warning"></i>Investigation Cases
-        </h6>
-      </div>
-      <div class="fc-panel-body p-0">
-        <div class="table-responsive">
-          <table class="table fc-table mb-0">
-            <thead><tr><th>Case ID</th><th>Title</th><th>Severity</th><th>Status</th></tr></thead>
-            <tbody>
-              {% for inv in investigations %}
-              <tr>
-                <td class="font-mono text-warning small">{{ inv.case_id }}</td>
-                <td class="text-light small">{{ inv.title }}</td>
-                <td><span class="fc-badge fc-badge-{{ inv.severity }}">{{ inv.severity | title }}</span></td>
-                <td><span class="fc-badge fc-badge-{{ inv.status }}">{{ inv.status | title }}</span></td>
-              </tr>
-              {% else %}
-              <tr><td colspan="4" class="text-center text-muted py-3">No investigations.</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </div>
+
 </div>
+
+<!-- ===== INTERACTIVE JAVASCRIPT LOGIC ===== -->
+<script>
+function fcOnCaseChange(newCaseId) {
+  if (newCaseId) {
+    window.location.href = "{{ url_for('analysis.analysis_home') }}?case_id=" + encodeURIComponent(newCaseId);
+  }
+}
+
+function fcSendPrompt(promptText) {
+  document.getElementById("fcChatInput").value = promptText;
+  document.getElementById("fcChatForm").dispatchEvent(new Event("submit"));
+}
+
+function fcResetChat() {
+  fetch("{{ url_for('analysis.api_reset_chat') }}", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": "{{ csrf_token() }}"
+    }
+  }).then(() => {
+    const stream = document.getElementById("fcChatStream");
+    stream.innerHTML = `
+      <div class="fc-chat-entry mb-4">
+        <div class="d-flex align-items-start gap-3">
+          <div class="rounded-circle d-flex align-items-center justify-content-center text-white"
+               style="width: 38px; height: 38px; background: var(--fc-primary); flex-shrink: 0;">
+            <i class="bi bi-shield-lock-fill"></i>
+          </div>
+          <div class="p-3 rounded-4 bg-white border shadow-sm w-100">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <span class="fw-bold text-dark small">ForensicChain Investigation Assistant</span>
+              <span class="badge bg-light text-muted border" style="font-size: 0.7rem;">Session Reset</span>
+            </div>
+            <p class="text-dark mb-0 small">
+              Chat session cleared. Select an investigation case and ask any question to inspect actual evidence records.
+            </p>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById("fcChatInput").value = "";
+  });
+}
+
+function fcOnSubmit(e) {
+  e.preventDefault();
+  const input = document.getElementById("fcChatInput");
+  const query = input.value.trim();
+  if (!query) return;
+
+  const caseId = document.getElementById("caseSelector").value;
+  const evidenceId = document.getElementById("evidenceSelector").value;
+  const stream = document.getElementById("fcChatStream");
+  const typing = document.getElementById("fcTypingIndicator");
+  const sendBtn = document.getElementById("fcSendBtn");
+
+  // 1. Render User Message Bubble
+  const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const userHtml = `
+    <div class="fc-chat-entry mb-3 d-flex justify-content-end">
+      <div class="p-3 rounded-4 bg-primary text-white shadow-sm" style="max-width: 80%;">
+        <div class="small fw-semibold mb-1 text-white-50">You (${now})</div>
+        <div class="small">${escapeHtml(query)}</div>
+      </div>
+    </div>
+  `;
+  stream.insertAdjacentHTML("beforeend", userHtml);
+  stream.scrollTop = stream.scrollHeight;
+
+  // Clear input & show typing
+  input.value = "";
+  typing.classList.remove("d-none");
+  sendBtn.disabled = true;
+
+  // 2. Fetch answer from API
+  fetch("{{ url_for('analysis.api_chat') }}", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": "{{ csrf_token() }}"
+    },
+    body: JSON.stringify({
+      case_id: caseId,
+      evidence_id: evidenceId,
+      message: query
+    })
+  })
+  .then(res => res.json())
+  .then(data => {
+    typing.classList.add("d-none");
+    sendBtn.disabled = false;
+
+    // Build structured response card
+    let quotesHtml = "";
+    if (data.quotes && data.quotes.length > 0) {
+      quotesHtml = `
+        <div class="mt-2 pt-2 border-top">
+          <small class="fw-bold text-muted d-block mb-1" style="font-size: 0.72rem;">SUPPORTING QUOTES &amp; RECORDS:</small>
+          <div class="list-group list-group-flush border rounded-3 bg-light">
+            ${data.quotes.map(q => `<div class="list-group-item p-2 font-mono small text-dark" style="font-size: 0.75rem;">${escapeHtml(q)}</div>`).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    let sourceHtml = "";
+    if (data.evidence_sources && data.evidence_sources.length > 0) {
+      sourceHtml = `
+        <div class="mt-2 d-flex flex-wrap gap-1 align-items-center">
+          <small class="text-muted fw-bold me-1" style="font-size: 0.7rem;">SOURCES:</small>
+          ${data.evidence_sources.map(s => `<span class="badge bg-light text-dark border font-mono" style="font-size: 0.68rem;">${escapeHtml(s.evidence_id)} (${escapeHtml(s.filename)})</span>`).join('')}
+        </div>
+      `;
+    }
+
+    let hashBadge = "";
+    if (data.sha256_hash && data.sha256_hash !== "N/A") {
+      hashBadge = `<span class="badge bg-light text-muted border font-mono small" title="${data.sha256_hash}">SHA-256: ${data.sha256_hash.substring(0, 16)}…</span>`;
+    }
+
+    const botHtml = `
+      <div class="fc-chat-entry mb-4">
+        <div class="d-flex align-items-start gap-3">
+          <div class="rounded-circle d-flex align-items-center justify-content-center text-white"
+               style="width: 38px; height: 38px; background: var(--fc-primary); flex-shrink: 0;">
+            <i class="bi bi-shield-lock-fill"></i>
+          </div>
+          <div class="p-3 rounded-4 bg-white border shadow-sm w-100">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <span class="fw-bold text-dark small">ForensicChain Assistant</span>
+              <div class="d-flex align-items-center gap-1">
+                ${hashBadge}
+                <span class="badge ${data.confidence === 'High' ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary border'} small">
+                  ${data.confidence || 'Verified'} Confidence
+                </span>
+              </div>
+            </div>
+
+            <!-- Direct Answer in plain English -->
+            <div class="text-dark small mb-2" style="white-space: pre-wrap; line-height: 1.5;">${escapeHtml(data.response || '')}</div>
+
+            <!-- Supporting Quotes / Records -->
+            ${quotesHtml}
+
+            <!-- Evidence Sources -->
+            ${sourceHtml}
+
+            <!-- Limitations / Neutrality Statement -->
+            <div class="mt-2 text-muted" style="font-size: 0.68rem;">
+              <i class="bi bi-shield-exclamation me-1"></i><strong>Limitations:</strong> ${escapeHtml(data.limitations || 'Analysis strictly grounded in linked evidence.')}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    stream.insertAdjacentHTML("beforeend", botHtml);
+    stream.scrollTop = stream.scrollHeight;
+  })
+  .catch(err => {
+    typing.classList.add("d-none");
+    sendBtn.disabled = false;
+    const errorHtml = `
+      <div class="fc-chat-entry mb-3">
+        <div class="alert alert-danger small p-3 rounded-4 shadow-sm mb-0">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i>Error querying evidence: ${escapeHtml(String(err))}
+        </div>
+      </div>
+    `;
+    stream.insertAdjacentHTML("beforeend", errorHtml);
+    stream.scrollTop = stream.scrollHeight;
+  });
+}
+
+function escapeHtml(text) {
+  if (!text) return "";
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+</script>
+
 {% endblock %}

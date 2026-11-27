@@ -2,12 +2,76 @@
 app/__init__.py - Flask Application Factory
 Cybersecurity Digital Forensics Investigation Platform
 """
+import logging
+import os
+from pathlib import Path
+
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
 from config import config_map
 
 # Initialize SQLAlchemy extension (bound to app later via factory)
 db = SQLAlchemy()
+
+logger = logging.getLogger(__name__)
+
+
+def _ensure_db_directory(uri: str) -> Path | None:
+    """
+    Given a SQLite URI, ensure the parent directory for the database file
+    exists and is writable. Returns the resolved Path to the .db file, or
+    None for non-SQLite URIs (PostgreSQL, etc.).
+
+    This function NEVER deletes or recreates an existing database file.
+    """
+    if not uri.startswith("sqlite:///"):
+        return None
+
+    # Strip the scheme to get the filesystem path
+    # 4-slash: sqlite:////abs → /abs/...
+    # 3-slash: sqlite:///rel → rel/... (should already be absolute after config.py fix)
+    path_str = uri[len("sqlite:///"):]
+    db_path = Path(path_str)
+
+    # Resolve to absolute (safe no-op if already absolute)
+    if not db_path.is_absolute():
+        db_path = Path(os.getcwd()) / db_path
+    db_path = db_path.resolve()
+
+    parent = db_path.parent
+    if not parent.exists():
+        logger.warning("[DB] Instance directory missing — creating: %s", parent)
+        parent.mkdir(parents=True, exist_ok=True)
+    elif not os.access(parent, os.W_OK):
+        raise PermissionError(
+            f"Database directory is not writable: {parent}\n"
+            "Please check filesystem permissions."
+        )
+
+    return db_path
+
+
+def _log_startup_diagnostics(app: Flask, db_path: Path | None) -> None:
+    """Print safe startup diagnostics (no secrets exposed)."""
+    uri = app.config.get("SQLALCHEMY_DATABASE_URI", "")
+    is_sqlite = uri.startswith("sqlite:///")
+
+    print("=" * 62)
+    print("  ForensicChain — Database Startup Diagnostics")
+    print("=" * 62)
+    if is_sqlite and db_path:
+        exists = db_path.exists()
+        size   = f"{db_path.stat().st_size:,} bytes" if exists else "new file"
+        print(f"  DB Path   : {db_path}")
+        print(f"  DB Exists : {'YES — connecting to existing database' if exists else 'NO — will be created'}")
+        if exists:
+            print(f"  DB Size   : {size}")
+    else:
+        # Non-SQLite: mask credentials in URI
+        safe_uri = uri.split("@")[-1] if "@" in uri else uri
+        print(f"  DB Backend: {safe_uri}")
+    print(f"  Instance  : {app.instance_path}")
+    print("=" * 62)
 
 
 def create_app(config_name: str = "development", test_config: dict = None) -> Flask:
@@ -28,17 +92,32 @@ def create_app(config_name: str = "development", test_config: dict = None) -> Fl
     cfg = config_map.get(config_name, config_map["default"])
     app.config.from_object(cfg)
 
-    # Check environment variable for dynamic database URL
-    import os
+    # -------------------------------------------------------------------------
+    # Safely resolve DATABASE_URL from environment using _resolve_db_uri so that:
+    # 1. Any relative paths are converted to absolute paths rooted at BASE_DIR.
+    # 2. Test suites setting os.environ["DATABASE_URL"] are dynamically respected.
+    # -------------------------------------------------------------------------
     if "DATABASE_URL" in os.environ:
-        app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
+        from config import _resolve_db_uri, _DEFAULT_DB_PATH
+        app.config["SQLALCHEMY_DATABASE_URI"] = _resolve_db_uri(
+            os.environ["DATABASE_URL"], _DEFAULT_DB_PATH
+        )
 
-    # Apply explicit test configuration overrides
+    # Apply explicit test configuration overrides (e.g. in-memory SQLite)
     if test_config:
         app.config.update(test_config)
 
     # Ensure upload folder exists
     app.config["UPLOAD_FOLDER"].mkdir(parents=True, exist_ok=True)
+
+    # Ensure the SQLite database parent directory exists and is writable
+    # before SQLAlchemy tries to open (or create) the file.
+    # This is a no-op for existing databases.
+    db_path = _ensure_db_directory(app.config["SQLALCHEMY_DATABASE_URI"])
+
+    # Print startup diagnostics (safe — no secrets)
+    if not app.config.get("TESTING", False):
+        _log_startup_diagnostics(app, db_path)
 
     # Initialize extensions with the app
     db.init_app(app)
@@ -153,6 +232,26 @@ def _run_migrations() -> None:
                     conn.execute(db.text("ALTER TABLE evidence ADD COLUMN acquisition_examiner VARCHAR(100)"))
                 if "source_description" not in columns:
                     conn.execute(db.text("ALTER TABLE evidence ADD COLUMN source_description TEXT"))
+                if "owner_id" not in columns:
+                    conn.execute(db.text("ALTER TABLE evidence ADD COLUMN owner_id INTEGER"))
+
+            # Check investigations table
+            columns_inv = [row[1] for row in conn.execute(db.text("PRAGMA table_info(investigations)")).fetchall()]
+            if columns_inv:
+                if "owner_id" not in columns_inv:
+                    conn.execute(db.text("ALTER TABLE investigations ADD COLUMN owner_id INTEGER"))
+                if "objective" not in columns_inv:
+                    conn.execute(db.text("ALTER TABLE investigations ADD COLUMN objective TEXT"))
+                if "investigation_type" not in columns_inv:
+                    conn.execute(db.text("ALTER TABLE investigations ADD COLUMN investigation_type VARCHAR(100) DEFAULT 'Insider Threat'"))
+                if "processing_status" not in columns_inv:
+                    conn.execute(db.text("ALTER TABLE investigations ADD COLUMN processing_status VARCHAR(50) DEFAULT 'Created'"))
+
+            # Check exported_reports table
+            columns_rep = [row[1] for row in conn.execute(db.text("PRAGMA table_info(exported_reports)")).fetchall()]
+            if columns_rep:
+                if "user_id" not in columns_rep:
+                    conn.execute(db.text("ALTER TABLE exported_reports ADD COLUMN user_id INTEGER"))
 
             # Check investigation_notes table
             columns_notes = [row[1] for row in conn.execute(db.text("PRAGMA table_info(investigation_notes)")).fetchall()]
@@ -167,8 +266,18 @@ def _run_migrations() -> None:
             if columns_findings:
                 if "finding_type" not in columns_findings:
                     conn.execute(db.text("ALTER TABLE investigation_findings ADD COLUMN finding_type VARCHAR(50) DEFAULT 'observed_fact'"))
+                if "finding_id" not in columns_findings:
+                    conn.execute(db.text("ALTER TABLE investigation_findings ADD COLUMN finding_id VARCHAR(50)"))
+                if "analysis_method" not in columns_findings:
+                    conn.execute(db.text("ALTER TABLE investigation_findings ADD COLUMN analysis_method VARCHAR(100)"))
+                if "confidence_level" not in columns_findings:
+                    conn.execute(db.text("ALTER TABLE investigation_findings ADD COLUMN confidence_level VARCHAR(20) DEFAULT 'HIGH'"))
+                if "limitations" not in columns_findings:
+                    conn.execute(db.text("ALTER TABLE investigation_findings ADD COLUMN limitations TEXT"))
+                if "timestamp_ref" not in columns_findings:
+                    conn.execute(db.text("ALTER TABLE investigation_findings ADD COLUMN timestamp_ref VARCHAR(50)"))
 
-            # Phase 7: Check users table
+            # Phase 7 & 7.1: Check users table
             columns_users = [row[1] for row in conn.execute(db.text("PRAGMA table_info(users)")).fetchall()]
             if columns_users:
                 if "must_change_password" not in columns_users:
@@ -177,6 +286,34 @@ def _run_migrations() -> None:
                     conn.execute(db.text("ALTER TABLE users ADD COLUMN password_changed_at DATETIME"))
                 if "session_token" not in columns_users:
                     conn.execute(db.text("ALTER TABLE users ADD COLUMN session_token VARCHAR(64)"))
+                # Phase 7.1 & Stabilization: Two-step verification and account lifecycle fields
+                if "email_verified" not in columns_users:
+                    conn.execute(db.text("ALTER TABLE users ADD COLUMN email_verified BOOLEAN DEFAULT 1"))
+                if "pending_approval" not in columns_users:
+                    conn.execute(db.text("ALTER TABLE users ADD COLUMN pending_approval BOOLEAN DEFAULT 0"))
+                if "approved_by" not in columns_users:
+                    conn.execute(db.text("ALTER TABLE users ADD COLUMN approved_by VARCHAR(100)"))
+                if "approved_at" not in columns_users:
+                    conn.execute(db.text("ALTER TABLE users ADD COLUMN approved_at DATETIME"))
+                if "status" not in columns_users:
+                    conn.execute(db.text("ALTER TABLE users ADD COLUMN status VARCHAR(30) DEFAULT 'active'"))
+
+                # Ensure existing system accounts are verified and active
+                conn.execute(db.text(
+                    "UPDATE users SET email_verified = 1, pending_approval = 0, status = 'active' "
+                    "WHERE username IN ('admin', 'lead_inv', 'examiner1', 'auditor1', 'reviewer1') "
+                    "OR email_verified IS NULL"
+                ))
+
+                # Safe data correction: for verified normal accounts stuck in pending approval,
+                # automatically transition them to active state without granting admin rights.
+                conn.execute(db.text(
+                    "UPDATE users SET pending_approval = 0, status = 'active' "
+                    "WHERE email_verified = 1 "
+                    "AND role = 'Read-Only Reviewer' "
+                    "AND is_active = 1 "
+                    "AND (pending_approval = 1 OR status IS NULL OR status = '')"
+                ))
 
             # Phase 7: Check audit_logs table (Tamper-Evident Hash Chain)
             columns_audit = [row[1] for row in conn.execute(db.text("PRAGMA table_info(audit_logs)")).fetchall()]
@@ -288,20 +425,43 @@ def _seed_database() -> None:
 
     base_time = datetime.utcnow() - timedelta(days=14)
 
+    import hashlib as _hashlib
+    from app.utils.file_utils import compute_sha256 as _compute_sha256
+
     for i, ev_data in enumerate(sample_evidence):
+        # Build an absolute path for the synthetic stub file so both the
+        # seeder and run_case_analysis resolve the same file consistently.
+        abs_stub = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),   # app/
+            "..",                                          # forensics_app/
+            "synthetic",
+            ev_data["filename"],
+        )
+        abs_stub = os.path.normpath(abs_stub)
+
+        # Compute the real SHA-256 of the stub file so the stored hash
+        # matches the actual bytes on disk.  Fall back to the placeholder
+        # only if the stub file is genuinely missing.
+        if os.path.exists(abs_stub):
+            real_hash = _compute_sha256(abs_stub)
+            real_size = os.path.getsize(abs_stub)
+        else:
+            real_hash = ev_data["sha256_hash"]   # placeholder (file missing)
+            real_size = ev_data["file_size"]
+
         ev = Evidence(
             evidence_id=ev_data["evidence_id"],
             filename=ev_data["filename"],
             file_type=ev_data["file_type"],
-            file_size=ev_data["file_size"],
-            sha256_hash=ev_data["sha256_hash"],
+            file_size=real_size,
+            sha256_hash=real_hash,
             source_platform=ev_data["source_platform"],
             case_id=ev_data["case_id"],
             status=ev_data["status"],
             uploaded_by=ev_data["uploaded_by"],
             notes=ev_data["notes"],
             upload_timestamp=base_time + timedelta(days=i * 2),
-            storage_path=f"synthetic/{ev_data['filename']}",
+            storage_path=abs_stub,
         )
         db.session.add(ev)
 
@@ -450,6 +610,8 @@ def _seed_users() -> None:
             role=role,
             is_active=True,
             must_change_password=not is_testing,
+            email_verified=True,
+            pending_approval=False,
         )
         u.set_password(pwd)
         db.session.add(u)

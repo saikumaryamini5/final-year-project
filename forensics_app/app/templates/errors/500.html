@@ -2,13 +2,17 @@
 {% block title %}Server Error (500) | ForensicChain{% endblock %}
 {% block content %}
 <div class="row justify-content-center pt-5">
-  <div class="col-md-6 text-center">
-    <div class="p-4 bg-dark border border-danger rounded shadow-lg">
-      <i class="bi bi-shield-slash fs-1 text-danger"></i>
-      <h3 class="text-light fw-bold mt-2">500 &mdash; Internal Server Error</h3>
-      <p class="text-muted">A secure internal error occurred. Detailed error diagnostics have been safely logged to the server audit system without exposing sensitive configuration.</p>
-      <div class="mt-4">
-        <a href="{{ url_for('main.dashboard') }}" class="btn btn-warning btn-sm text-dark fw-semibold">
+  <div class="col-md-6 col-lg-5 text-center">
+    <div class="fc-card p-5">
+      <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+        style="width: 64px; height: 64px; background: #FEE2E2; color: #DC2626; font-size: 2rem;">
+        <i class="bi bi-shield-slash"></i>
+      </div>
+      <h4 class="fw-bold mb-2" style="color: var(--fc-text);">500 &mdash; Internal Server Error</h4>
+      <p class="text-muted small mb-4">A secure internal error occurred. Detailed diagnostic logs have been safely
+        recorded to the forensic audit log without exposing application state.</p>
+      <div>
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-primary btn-sm">
           <i class="bi bi-house-door-fill me-1"></i> Return to Dashboard
         </a>
       </div>

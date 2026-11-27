@@ -1,5 +1,5 @@
 # ForensicChain Deployment & Operations Guide
-**Version:** 7.0.0 (Phase 7 — Advanced Security Audit, Zero-Trust Architecture & Forensic Reliability)  
+**Version:** 7.1.0 (Phase 7.1 — Complete Authentication Repair & Email OTP Two-Step Verification)  
 **Classification:** Enterprise Forensic Intelligence & Cryptographic Evidence Platform
 
 ---
@@ -57,7 +57,28 @@ SESSION_COOKIE_HTTPONLY=True
 SESSION_COOKIE_SAMESITE=Lax
 PERMANENT_SESSION_LIFETIME=1800
 ENFORCE_STRICT_AUTH=True
+
+# Email & SMTP Two-Step Verification (Phase 7.1)
+MAIL_SERVER=smtp.example.com
+MAIL_PORT=587
+MAIL_USE_TLS=True
+MAIL_USE_SSL=False
+MAIL_USERNAME=notifications@forensicchain.local
+MAIL_PASSWORD=ProductionSmtpAppSecretPassword!
+MAIL_DEFAULT_SENDER=ForensicChain Security <no-reply@forensicchain.local>
+OTP_EXPIRY_SECONDS=300
+MAIL_BACKEND=smtp
 ```
+
+### 3.3 Email Delivery & OTP Multi-Factor Verification
+ForensicChain Version 7.1.0 requires email delivery for two-step login verification, new investigator registration confirmation, and secure password reset workflows.
+
+- **Production Mode (`MAIL_BACKEND=smtp`):** Configures direct TLS/SSL communication with corporate mail relays or cloud transactional email services (AWS SES, SendGrid, Office 365, Postmark).
+- **Testing & Isolated Lab Mode (`MAIL_BACKEND=test`):** Captures all generated OTPs and password reset tokens in an in-memory test queue (`TEST_OUTBOX`), ensuring automated unit and integration tests run offline without external network dependencies.
+- **Development Fallback Mode (`MAIL_BACKEND=console`):** Prints outbound notification details and OTP challenge codes directly to system logs for local debugging.
+
+> [!NOTE]
+> All OTP codes are single-use 6-digit integers stored exclusively as salted SHA-256 digests (`OTPChallenge` model). Raw OTP values expire after 300 seconds (5 minutes) and are locked out after 5 consecutive failed verification attempts.
 
 ---
 

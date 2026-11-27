@@ -3,175 +3,192 @@
 {% block title %}Artifact Analysis: {{ evidence.evidence_id }} | ForensicChain{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-4 py-3">
-
-  <!-- Breadcrumbs & Header -->
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-      <nav aria-label="breadcrumb">
-        <ol class="breadcrumb mb-1">
-          <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-warning text-decoration-none">Home</a></li>
-          <li class="breadcrumb-item"><a href="{{ url_for('investigation.dashboard') }}" class="text-warning text-decoration-none">Investigation</a></li>
-          <li class="breadcrumb-item"><a href="{{ url_for('evidence.detail', evidence_id=evidence.evidence_id) }}" class="text-warning text-decoration-none font-mono">{{ evidence.evidence_id }}</a></li>
-          <li class="breadcrumb-item active text-light" aria-current="page">Artifact Analysis</li>
-        </ol>
-      </nav>
-      <div class="d-flex align-items-center gap-3">
-        <h2 class="text-light fw-bold mb-0">
-          <i class="bi bi-search text-info me-2"></i>Forensic Artifact Extraction:
-          <span class="font-mono text-warning">{{ evidence.evidence_id }}</span>
-        </h2>
-        <span class="badge bg-secondary">{{ extraction.detected_format|upper }}</span>
-      </div>
-      <p class="text-muted small mt-1 mb-0">
-        Source File: <strong>{{ evidence.original_filename or evidence.filename }}</strong> | Baseline SHA-256: <code class="text-warning">{{ evidence.sha256_hash[:20] }}…</code>
-      </p>
+<!-- Breadcrumbs & Header -->
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <div>
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-1">
+        <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}" class="text-decoration-none" style="color: var(--fc-primary);">Home</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('investigation.dashboard') }}" class="text-decoration-none" style="color: var(--fc-primary);">Investigation</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('evidence.detail', evidence_id=evidence.evidence_id) }}" class="text-decoration-none font-mono" style="color: var(--fc-primary);">{{ evidence.evidence_id }}</a></li>
+        <li class="breadcrumb-item active text-muted" aria-current="page">Artifact Analysis</li>
+      </ol>
+    </nav>
+    <div class="d-flex align-items-center gap-2">
+      <h4 class="fw-bold mb-0" style="color: var(--fc-text);">
+        <i class="bi bi-search text-primary me-2"></i>Forensic Artifact Extraction:
+        <span class="font-mono text-primary">{{ evidence.evidence_id }}</span>
+      </h4>
+      <span class="badge" style="background: var(--fc-secondary); color: var(--fc-primary); font-weight:600;">{{ extraction.detected_format|upper }}</span>
     </div>
-    <div>
-      <a href="{{ url_for('evidence.detail', evidence_id=evidence.evidence_id) }}" class="btn btn-outline-secondary">
-        <i class="bi bi-arrow-left me-1"></i>Back to Evidence
-      </a>
-    </div>
+    <p class="text-muted small mt-1 mb-0">
+      Source File: <strong class="text-dark">{{ evidence.original_filename or evidence.filename }}</strong> &bull; Baseline SHA-256: <code class="font-mono" style="color: var(--fc-primary);">{{ evidence.sha256_hash[:20] }}…</code>
+    </p>
   </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('evidence.detail', evidence_id=evidence.evidence_id) }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Back to Evidence
+    </a>
+    <a href="{{ url_for('analysis.analysis_home', case_id=evidence.case_id) }}" class="btn btn-primary btn-sm">
+      <i class="bi bi-shield-check me-1"></i>Verification Workspace
+    </a>
+  </div>
+</div>
 
-  <!-- Metric Badges Row -->
-  <div class="row g-3 mb-4">
-    <div class="col-md-3">
-      <div class="card fc-card bg-dark border-secondary">
-        <div class="card-body py-2">
-          <small class="text-muted text-uppercase">Extracted Messages</small>
-          <h4 class="text-light fw-bold mb-0">{{ extraction.total_records }}</h4>
-        </div>
+<!-- Metric Badges Row -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="fc-stat-card">
+      <div class="fc-stat-icon" style="background: #EAF1FF; color: var(--fc-primary);">
+        <i class="bi bi-chat-text-fill"></i>
       </div>
-    </div>
-    <div class="col-md-3">
-      <div class="card fc-card bg-dark border-secondary">
-        <div class="card-body py-2">
-          <small class="text-muted text-uppercase">Attachments Found</small>
-          <h4 class="text-info fw-bold mb-0">{{ extraction.total_attachments }}</h4>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-3">
-      <div class="card fc-card bg-dark border-secondary">
-        <div class="card-body py-2">
-          <small class="text-muted text-uppercase">Detected URLs</small>
-          <h4 class="text-warning fw-bold mb-0">{{ extraction.total_urls }}</h4>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-3">
-      <div class="card fc-card bg-dark border-secondary">
-        <div class="card-body py-2">
-          <small class="text-muted text-uppercase">Threat Risk Score</small>
-          <h4 class="{% if threat.risk_level in ['CRITICAL', 'HIGH'] %}text-danger{% elif threat.risk_level == 'MEDIUM' %}text-warning{% else %}text-success{% endif %} fw-bold mb-0">
-            {{ threat.risk_score }}/100 ({{ threat.risk_level }})
-          </h4>
-        </div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value">{{ extraction.total_records }}</div>
+        <div class="fc-stat-label">Extracted Messages</div>
       </div>
     </div>
   </div>
-
-  <!-- Threat Indicators Card -->
-  {% if threat.indicators %}
-  <div class="card fc-card bg-dark border-danger mb-4">
-    <div class="card-header bg-dark border-danger d-flex justify-content-between align-items-center">
-      <span class="text-danger fw-bold"><i class="bi bi-shield-slash-fill me-2"></i>Detected Insider Threat Indicators ({{ threat.indicators|length }})</span>
-      <span class="badge bg-danger">Requires Investigator Review</span>
+  <div class="col-md-3">
+    <div class="fc-stat-card">
+      <div class="fc-stat-icon" style="background: #FEF3C7; color: #D97706;">
+        <i class="bi bi-paperclip"></i>
+      </div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value" style="color: #D97706;">{{ extraction.total_attachments }}</div>
+        <div class="fc-stat-label">Attachments Found</div>
+      </div>
     </div>
-    <div class="card-body p-0">
-      <div class="list-group list-group-flush">
-        {% for ind in threat.indicators %}
-        <div class="list-group-item bg-dark border-secondary text-light p-3">
-          <div class="d-flex justify-content-between align-items-start mb-1">
-            <h6 class="text-light fw-bold mb-0">
-              <span class="badge bg-danger me-2">{{ ind.severity }}</span>{{ ind.title }}
-            </h6>
-            <span class="badge bg-secondary">+{{ ind.score_weight }} pts</span>
+  </div>
+  <div class="col-md-3">
+    <div class="fc-stat-card">
+      <div class="fc-stat-icon" style="background: #E0E7FF; color: #4338CA;">
+        <i class="bi bi-link-45deg"></i>
+      </div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value" style="color: #4338CA;">{{ extraction.total_urls }}</div>
+        <div class="fc-stat-label">Detected URLs</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="fc-stat-card">
+      <div class="fc-stat-icon" style="background: {% if threat.risk_level in ['CRITICAL', 'HIGH'] %}#FEE2E2{% elif threat.risk_level == 'MEDIUM' %}#FEF3C7{% else %}#DCFCE7{% endif %}; color: {% if threat.risk_level in ['CRITICAL', 'HIGH'] %}#DC2626{% elif threat.risk_level == 'MEDIUM' %}#D97706{% else %}#15803D{% endif %};">
+        <i class="bi bi-shield-shaded"></i>
+      </div>
+      <div class="fc-stat-body">
+        <div class="fc-stat-value" style="color: {% if threat.risk_level in ['CRITICAL', 'HIGH'] %}#DC2626{% elif threat.risk_level == 'MEDIUM' %}#D97706{% else %}#15803D{% endif %};">
+          {{ threat.risk_score }}/100
+        </div>
+        <div class="fc-stat-label">Threat Level: {{ threat.risk_level }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Threat Indicators Card -->
+{% if threat.indicators %}
+<div class="fc-card mb-4" style="border-color: #FECACA !important;">
+  <div class="fc-card-header d-flex justify-content-between align-items-center" style="background: #FEF2F2; border-bottom: 1px solid #FECACA;">
+    <span class="fw-bold" style="color: #B91C1C;">
+      <i class="bi bi-shield-slash-fill me-2"></i>Detected Insider Threat Indicators ({{ threat.indicators|length }})
+    </span>
+    <span class="badge bg-danger">Requires Investigator Review</span>
+  </div>
+  <div class="fc-card-body p-0">
+    <div class="list-group list-group-flush">
+      {% for ind in threat.indicators %}
+      <div class="list-group-item p-3 border-bottom" style="border-color: #FEE2E2 !important; background: #FFFFFF;">
+        <div class="d-flex justify-content-between align-items-start mb-1">
+          <h6 class="fw-bold mb-0" style="color: var(--fc-text);">
+            <span class="badge {% if ind.severity == 'HIGH' or ind.severity == 'CRITICAL' %}bg-danger{% else %}bg-warning text-dark{% endif %} me-2">{{ ind.severity }}</span>
+            {{ ind.title }}
+          </h6>
+          <span class="badge" style="background: #F1F5F9; color: #475569;">+{{ ind.score_weight }} pts</span>
+        </div>
+        <p class="text-muted small mb-2">{{ ind.description }}</p>
+        {% if ind.supporting_records %}
+        <div class="p-2 rounded border mb-2" style="background: #F8FAFC; border-color: var(--fc-border) !important;">
+          <small class="fw-semibold d-block mb-1" style="color: var(--fc-primary);"><i class="bi bi-quote me-1"></i>Supporting Excerpts:</small>
+          {% for sup in ind.supporting_records[:3] %}
+          <div class="small font-mono text-muted mb-1" style="font-size: 0.75rem;">
+            &bull; {{ sup.timestamp or '' }} [{{ sup.sender or '' }}]: {{ sup.excerpt or sup.filename or sup.url or '' }}
           </div>
-          <p class="text-muted small mb-2">{{ ind.description }}</p>
-          {% if ind.supporting_records %}
-          <div class="bg-black p-2 rounded border border-secondary mb-2">
-            <small class="text-warning fw-semibold d-block mb-1"><i class="bi bi-quote me-1"></i>Supporting Excerpts:</small>
-            {% for sup in ind.supporting_records[:3] %}
-            <div class="text-light small font-mono mb-1">
-              • {{ sup.timestamp or '' }} [{{ sup.sender or '' }}]: {{ sup.excerpt or sup.filename or sup.url or '' }}
-            </div>
-            {% endfor %}
-          </div>
-          {% endif %}
-          <div class="text-info small">
-            <i class="bi bi-lightbulb me-1"></i><strong>Recommended Action:</strong> {{ ind.recommendation }}
-          </div>
+          {% endfor %}
         </div>
-        {% endfor %}
+        {% endif %}
+        <div class="small fw-semibold" style="color: #2563EB;">
+          <i class="bi bi-lightbulb me-1"></i>Recommended Action: {{ ind.recommendation }}
+        </div>
       </div>
+      {% endfor %}
     </div>
   </div>
-  {% endif %}
+</div>
+{% endif %}
 
-  <!-- Extracted Records Table -->
-  <div class="card fc-card bg-dark border-secondary">
-    <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center">
-      <span class="text-light fw-semibold">
-        <i class="bi bi-chat-text-fill text-warning me-2"></i>Extracted Communication Artifacts ({{ extraction.records|length }})
-      </span>
-      <span class="text-muted small">Standardized UTC normalization</span>
-    </div>
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-dark table-hover table-sm align-middle mb-0">
-          <thead>
-            <tr class="text-muted small">
-              <th>Record ID</th>
-              <th>Timestamp (UTC)</th>
-              <th>Sender</th>
-              <th>Receiver</th>
-              <th>Message Content & Media</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for r in extraction.records %}
-            <tr>
-              <td class="font-mono text-muted small">{{ r.record_id }}</td>
-              <td class="font-mono text-warning small text-nowrap">{{ r.timestamp_utc }}</td>
-              <td class="text-light small fw-semibold">{{ r.sender }}</td>
-              <td class="text-muted small">{{ r.receiver }}</td>
-              <td>
-                <span class="text-light small">{{ r.message_content }}</span>
-                {% if r.attachments %}
-                <div class="mt-1">
-                  {% for att in r.attachments %}
-                  <span class="badge bg-secondary small me-1">
-                    <i class="bi bi-paperclip me-1"></i>{{ att.filename }}
-                    {% if att.is_sensitive %}
-                    <span class="text-danger fw-bold ms-1">[SENSITIVE]</span>
-                    {% endif %}
-                  </span>
-                  {% endfor %}
-                </div>
-                {% endif %}
-                {% if r.urls %}
-                <div class="mt-1">
-                  {% for u in r.urls %}
-                  <span class="badge bg-dark border border-secondary text-info small me-1">
-                    <i class="bi bi-link-45deg me-1"></i>{{ u }}
-                  </span>
-                  {% endfor %}
-                </div>
-                {% endif %}
-              </td>
-            </tr>
-            {% else %}
-            <tr>
-              <td colspan="5" class="text-center text-muted py-4">No communication records parsed from this file.</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+<!-- Extracted Records Table -->
+<div class="fc-card">
+  <div class="fc-card-header d-flex justify-content-between align-items-center">
+    <span class="fc-card-title">
+      <i class="bi bi-chat-text-fill text-primary me-2"></i>Extracted Communication Artifacts ({{ extraction.records|length }})
+    </span>
+    <span class="badge" style="background: var(--fc-secondary); color: var(--fc-primary); font-weight: 600;">UTC Normalized</span>
+  </div>
+  <div class="fc-card-body p-0">
+    <div class="table-responsive">
+      <table class="table fc-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th class="ps-3">Record ID</th>
+            <th>Timestamp (UTC)</th>
+            <th>Sender</th>
+            <th>Receiver</th>
+            <th class="pe-3">Message Content &amp; Media</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in extraction.records %}
+          <tr>
+            <td class="ps-3 font-mono text-muted small">{{ r.record_id }}</td>
+            <td class="font-mono small text-nowrap" style="color: var(--fc-primary);">{{ r.timestamp_utc }}</td>
+            <td class="fw-semibold small" style="color: var(--fc-text);">{{ r.sender }}</td>
+            <td class="text-muted small">{{ r.receiver }}</td>
+            <td class="pe-3">
+              <span class="small" style="color: var(--fc-text);">{{ r.message_content }}</span>
+              {% if r.attachments %}
+              <div class="mt-1">
+                {% for att in r.attachments %}
+                <span class="badge me-1" style="background: #F1F5F9; color: #475569; border: 1px solid var(--fc-border);">
+                  <i class="bi bi-paperclip me-1"></i>{{ att.filename }}
+                  {% if att.is_sensitive %}
+                  <span class="text-danger fw-bold ms-1">[SENSITIVE]</span>
+                  {% endif %}
+                </span>
+                {% endfor %}
+              </div>
+              {% endif %}
+              {% if r.urls %}
+              <div class="mt-1">
+                {% for u in r.urls %}
+                <span class="badge me-1" style="background: #EAF1FF; color: var(--fc-primary); border: 1px solid #D6E4FF;">
+                  <i class="bi bi-link-45deg me-1"></i>{{ u }}
+                </span>
+                {% endfor %}
+              </div>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" class="text-center text-muted py-5">
+              <i class="bi bi-chat-square-dots display-6 d-block mb-2 text-muted opacity-50"></i>
+              No communication records parsed from this file.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
   </div>
-
 </div>
 {% endblock %}

@@ -2,138 +2,144 @@
 
 {% block title %}Cryptographic Report Authentication | ForensicChain{% endblock %}
 
-{% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-  <div>
-    <h4 class="text-light fw-bold mb-1"><i class="bi bi-patch-check-fill text-warning me-2"></i>Cryptographic Report Authentication &amp; Verification</h4>
-    <p class="text-muted small mb-0">Multi-Layer Forensic Verification &bull; Digital Signature Check &bull; Referenced Evidence Audit</p>
-  </div>
-  <a href="{{ url_for('reports.reports_home') }}" class="btn btn-outline-secondary btn-sm">
-    <i class="bi bi-arrow-left me-1"></i> Reports Home
-  </a>
-</div>
+{% block page_icon %}<i class="bi bi-patch-check-fill text-primary"></i>{% endblock %}
 
-<!-- Verification Form -->
+{% block breadcrumb %}
+<div class="fc-breadcrumb">
+  <a href="{{ url_for('main.dashboard') }}"><i class="bi bi-house-door me-1"></i>Home</a>
+  <i class="bi bi-chevron-right small text-muted"></i>
+  <a href="{{ url_for('reports.reports_home') }}">Reports</a>
+  <i class="bi bi-chevron-right small text-muted"></i>
+  <span class="active">Report Authentication</span>
+</div>
+{% endblock %}
+
+{% block page_actions %}
+<a href="{{ url_for('reports.reports_home') }}" class="btn btn-outline-secondary btn-sm">
+  <i class="bi bi-arrow-left me-1"></i>Back to Reports
+</a>
+{% endblock %}
+
+{% block content %}
+
+<!-- AUTHENTICATION FORM ROW -->
 <div class="row g-4 mb-4">
   <div class="col-lg-5">
-    <div class="card bg-dark border-secondary shadow-sm h-100">
-      <div class="card-header bg-dark border-secondary py-2">
-        <span class="small fw-bold text-light"><i class="bi bi-shield-lock-fill text-warning me-2"></i>Verify Report Credentials</span>
+    <div class="card h-100">
+      <div class="card-header">
+        <span class="fw-bold small text-uppercase text-muted tracking-wide">
+          <i class="bi bi-shield-lock-fill text-primary me-2"></i>Authenticate Report Credentials
+        </span>
       </div>
-      <div class="card-body">
+      <div class="card-body p-4">
         <form method="POST" action="{{ url_for('reports.verify_report_endpoint') }}" enctype="multipart/form-data">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
           <div class="mb-3">
-            <label class="form-label small text-muted">Select from Exported Reports</label>
-            <select name="report_id" class="form-select form-select-sm bg-black border-secondary text-light">
-              <option value="">-- Choose Exported Report ID --</option>
+            <label class="form-label small fw-bold text-muted text-uppercase">Select Exported Report ID</label>
+            <select name="report_id" class="form-select form-select-sm">
+              <option value="">-- Choose Exported Report --</option>
               {% for r in recent_reports %}
-                <option value="{{ r.report_id }}">{{ r.report_id }} ({{ r.case_id }})</option>
+              <option value="{{ r.report_id }}">{{ r.report_id }} ({{ r.case_id }})</option>
               {% endfor %}
             </select>
           </div>
 
-          <div class="text-center my-2 text-muted small">&mdash; OR UPLOAD REPORT PDF &mdash;</div>
+          <div class="text-center my-3 text-muted small">&mdash; OR UPLOAD REPORT PDF &mdash;</div>
 
-          <div class="mb-3">
-            <label class="form-label small text-muted">Upload Exported PDF Report File</label>
-            <input type="file" name="report_file" class="form-control form-control-sm bg-black border-secondary text-light" accept=".pdf">
+          <div class="mb-4">
+            <label class="form-label small fw-bold text-muted text-uppercase">Upload PDF File</label>
+            <input type="file" name="report_file" class="form-control form-control-sm" accept=".pdf">
           </div>
 
-          <button type="submit" class="btn btn-warning btn-sm text-dark fw-semibold w-100">
-            <i class="bi bi-patch-check me-1"></i> Execute Cryptographic Verification
+          <button type="submit" class="btn btn-primary btn-sm w-100 py-2 fw-semibold">
+            <i class="bi bi-patch-check me-1"></i>Execute Cryptographic Verification
           </button>
         </form>
       </div>
-      <div class="card-footer bg-dark border-secondary py-2 small text-muted" style="font-size:0.75rem;">
-        <i class="bi bi-info-circle me-1"></i> Checks report integrity, SHA-256 match, RSA digital signature, referenced evidence, and blockchain status.
+      <div class="card-footer bg-light py-2 small text-muted" style="font-size:0.75rem;">
+        <i class="bi bi-info-circle me-1"></i>Checks PDF SHA-256 digest match, RSA-2048 PKCS#1 v1.5 digital signature,
+        and referenced evidence status.
       </div>
     </div>
   </div>
 
-  <!-- Verification Result Display -->
+  <!-- RESULTS DISPLAY -->
   <div class="col-lg-7">
     {% if result %}
-    <div class="card bg-dark border-{% if result.overall_status == 'AUTHENTICATED' %}success{% elif result.overall_status == 'WARNING' or result.overall_status == 'UNAUTHENTICATED_UNSIGNED' %}warning{% else %}danger{% endif %} shadow-sm">
-      <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center py-2">
-        <span class="small fw-bold text-light"><i class="bi bi-clipboard2-check-fill text-info me-2"></i>Verification Results: {{ result.report_id }}</span>
-        <span class="badge bg-{% if result.overall_status == 'AUTHENTICATED' %}success{% elif result.overall_status == 'WARNING' or result.overall_status == 'UNAUTHENTICATED_UNSIGNED' %}warning text-dark{% else %}danger{% endif %} fs-6">
+    <div class="card border">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-bold small text-uppercase text-muted tracking-wide">
+          <i class="bi bi-clipboard2-check-fill text-primary me-2"></i>Verification Results: {{ result.report_id }}
+        </span>
+        <span
+          class="badge {% if result.overall_status == 'AUTHENTICATED' %}bg-success-subtle text-success border border-success-subtle{% elif result.overall_status == 'WARNING' or result.overall_status == 'UNAUTHENTICATED_UNSIGNED' %}bg-warning-subtle text-warning border border-warning-subtle{% else %}bg-danger-subtle text-danger border border-danger-subtle{% endif %}">
           {{ result.overall_status }}
         </span>
       </div>
-      <div class="card-body">
-        <div class="row g-2 mb-3">
+      <div class="card-body p-4">
+        <div class="row g-3 mb-3">
           <div class="col-md-6">
-            <div class="p-2 rounded bg-black border border-secondary">
-              <small class="text-muted d-block">Report Integrity &amp; Size</small>
+            <div class="p-3 rounded-3 bg-light border">
+              <small class="text-muted d-block text-uppercase" style="font-size:0.7rem;">Report Integrity &amp;
+                Size</small>
               <span class="small fw-bold {% if result.file_integrity %}text-success{% else %}text-danger{% endif %}">
-                {% if result.file_integrity %}<i class="bi bi-check-circle-fill me-1"></i>INTACT{% else %}<i class="bi bi-x-circle-fill me-1"></i>MODIFIED / EMPTY{% endif %}
+                {% if result.file_integrity %}<i class="bi bi-check-circle-fill me-1"></i>INTACT (100% Valid){% else
+                %}<i class="bi bi-x-circle-fill me-1"></i>MODIFIED / EMPTY{% endif %}
               </span>
             </div>
           </div>
           <div class="col-md-6">
-            <div class="p-2 rounded bg-black border border-secondary">
-              <small class="text-muted d-block">Report SHA-256 Hash Match</small>
+            <div class="p-3 rounded-3 bg-light border">
+              <small class="text-muted d-block text-uppercase" style="font-size:0.7rem;">SHA-256 Registry Hash
+                Match</small>
               <span class="small fw-bold {% if result.hash_match %}text-success{% else %}text-danger{% endif %}">
-                {% if result.hash_match %}<i class="bi bi-check-circle-fill me-1"></i>MATCHES REGISTRY{% else %}<i class="bi bi-x-circle-fill me-1"></i>HASH MISMATCH{% endif %}
+                {% if result.hash_match %}<i class="bi bi-check-circle-fill me-1"></i>MATCHES REGISTRY{% else %}<i
+                  class="bi bi-x-circle-fill me-1"></i>MISMATCH{% endif %}
               </span>
             </div>
           </div>
           <div class="col-md-6">
-            <div class="p-2 rounded bg-black border border-secondary">
-              <small class="text-muted d-block">RSA-SHA256 Digital Signature</small>
-              <span class="small fw-bold {% if result.signature_valid %}text-success{% elif result.is_signed %}text-danger{% else %}text-warning{% endif %}">
-                {% if result.signature_valid %}<i class="bi bi-patch-check-fill me-1"></i>VALID SIGNATURE{% elif result.is_signed %}<i class="bi bi-x-circle-fill me-1"></i>INVALID / TAMPERED{% else %}<i class="bi bi-dash-circle me-1"></i>UNSIGNED{% endif %}
+            <div class="p-3 rounded-3 bg-light border">
+              <small class="text-muted d-block text-uppercase" style="font-size:0.7rem;">RSA-2048 Digital
+                Signature</small>
+              <span
+                class="small fw-bold {% if result.signature_valid %}text-success{% elif result.is_signed %}text-danger{% else %}text-warning{% endif %}">
+                {% if result.signature_valid %}<i class="bi bi-patch-check-fill me-1"></i>VALID SIGNATURE{% elif
+                result.is_signed %}<i class="bi bi-x-circle-fill me-1"></i>INVALID / TAMPERED{% else %}<i
+                  class="bi bi-dash-circle me-1"></i>UNSIGNED{% endif %}
               </span>
             </div>
           </div>
           <div class="col-md-6">
-            <div class="p-2 rounded bg-black border border-secondary">
-              <small class="text-muted d-block">Referenced Evidence Integrity</small>
-              <span class="small fw-bold {% if result.evidence_all_intact %}text-success{% else %}text-danger{% endif %}">
-                {% if result.evidence_all_intact %}<i class="bi bi-check-circle-fill me-1"></i>ALL REFERENCED HASHES INTACT{% else %}<i class="bi bi-exclamation-triangle-fill me-1"></i>EVIDENCE HASH WARNING{% endif %}
+            <div class="p-3 rounded-3 bg-light border">
+              <small class="text-muted d-block text-uppercase" style="font-size:0.7rem;">Referenced Evidence
+                Items</small>
+              <span
+                class="small fw-bold {% if result.evidence_all_intact %}text-success{% else %}text-danger{% endif %}">
+                {% if result.evidence_all_intact %}<i class="bi bi-check-circle-fill me-1"></i>ALL HASHES INTACT{% else
+                %}<i class="bi bi-exclamation-triangle-fill me-1"></i>EVIDENCE DISCREPANCY{% endif %}
               </span>
             </div>
           </div>
         </div>
 
-        <div class="mb-3">
-          <small class="text-muted d-block fw-semibold mb-1">Calculated SHA-256 Digest:</small>
-          <div class="font-mono text-light bg-black p-2 rounded border border-secondary small text-break">
-            {{ result.calculated_hash }}
-          </div>
-        </div>
-
-        {% if result.evidence_checks %}
-        <div class="mb-3">
-          <small class="text-muted d-block fw-semibold mb-1">Referenced Evidence Items ({{ result.evidence_checks | length }}):</small>
-          <ul class="list-group list-group-flush small bg-black border border-secondary rounded">
-            {% for ec in result.evidence_checks %}
-            <li class="list-group-item bg-transparent text-light border-secondary d-flex justify-content-between align-items-center py-1">
-              <span class="font-mono">{{ ec.evidence_id }}</span>
-              <span class="badge bg-{% if ec.intact %}success{% else %}danger{% endif %}">{{ ec.status }}</span>
-            </li>
-            {% endfor %}
-          </ul>
+        {% if result.details %}
+        <div class="p-3 bg-light rounded-3 border small text-muted">
+          <strong>Audit Summary:</strong> {{ result.details }}
         </div>
         {% endif %}
-
-        <div class="alert alert-info py-2 small mb-0">
-          <i class="bi bi-shield-check me-1"></i>
-          {{ result.disclaimer }}
-        </div>
       </div>
     </div>
     {% else %}
-    <div class="card bg-dark border-secondary shadow-sm text-center py-5">
-      <div class="card-body">
-        <i class="bi bi-patch-question fs-1 text-secondary mb-2"></i>
-        <h6 class="text-light">Awaiting Report Verification Query</h6>
-        <p class="text-muted small mb-0">Select an exported report from the left or upload an investigation PDF to execute verification.</p>
-      </div>
+    <div class="card h-100 d-flex align-items-center justify-content-center p-5 text-center text-muted">
+      <i class="bi bi-patch-question fs-1 text-dim d-block mb-2"></i>
+      <h6>No Report Evaluated Yet</h6>
+      <p class="small text-muted mb-0">Select an exported report from the left form or upload a PDF to inspect its
+        cryptographic signature.</p>
     </div>
     {% endif %}
   </div>
 </div>
+
 {% endblock %}

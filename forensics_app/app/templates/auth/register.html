@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block title %}Create Investigator Account | ForensicChain{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center py-4">
+  <div class="col-md-7 col-lg-6 col-xl-5">
+
+    <div class="card shadow-lg border-0 rounded-4">
+      <div class="card-body p-4 p-md-5">
+
+        <!-- Header -->
+        <div class="text-center mb-4">
+          <div class="fc-brand-icon-wrapper mx-auto mb-3" style="width: 52px; height: 52px; font-size: 1.6rem;">
+            <i class="bi bi-person-plus-fill"></i>
+          </div>
+          <h4 class="fw-bold text-dark mb-1">Investigator Registration</h4>
+          <p class="text-muted small mb-0">Join the Corporate Insider-Threat Forensics Portal</p>
+        </div>
+
+        <form method="POST" action="{{ url_for('auth.register') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <!-- Full Legal Name -->
+          <div class="mb-3">
+            <label for="full_name" class="form-label small fw-bold text-muted text-uppercase">Full Legal Name / Examiner
+              Title</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-person-badge"></i></span>
+              <input type="text" class="form-control border-start-0" id="full_name" name="full_name" required
+                placeholder="e.g. Jane Doe, Senior Analyst" autofocus>
+            </div>
+          </div>
+
+          <!-- Username -->
+          <div class="mb-3">
+            <label for="username" class="form-label small fw-bold text-muted text-uppercase">Username</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-at"></i></span>
+              <input type="text" class="form-control border-start-0 font-mono" id="username" name="username" required
+                placeholder="e.g. jdoe" pattern="[a-zA-Z0-9_.-]{3,30}">
+            </div>
+            <small class="text-muted" style="font-size:0.75rem;">3-30 characters, alphanumeric, underscores, or
+              hyphens.</small>
+          </div>
+
+          <!-- Email -->
+          <div class="mb-3">
+            <label for="email" class="form-label small fw-bold text-muted text-uppercase">Official Email Address</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-envelope"></i></span>
+              <input type="email" class="form-control border-start-0 font-mono" id="email" name="email" required
+                placeholder="name@domain.com">
+            </div>
+            <small class="text-muted" style="font-size:0.75rem;">A 6-digit verification OTP will be dispatched to this
+              address.</small>
+          </div>
+
+          <!-- Password -->
+          <div class="mb-3">
+            <label for="password" class="form-label small fw-bold text-muted text-uppercase">Master Password</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-key"></i></span>
+              <input type="password" class="form-control border-start-0 border-end-0" id="password" name="password"
+                required placeholder="Enter strong password">
+              <button class="btn btn-outline-secondary border-start-0" type="button" id="toggleRegPwdBtn"
+                title="Show/Hide Password">
+                <i class="bi bi-eye" id="toggleRegPwdIcon"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Confirm Password -->
+          <div class="mb-3">
+            <label for="confirm_password" class="form-label small fw-bold text-muted text-uppercase">Confirm
+              Password</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-check2-circle"></i></span>
+              <input type="password" class="form-control border-start-0" id="confirm_password" name="confirm_password"
+                required placeholder="Re-enter password">
+            </div>
+          </div>
+
+          <!-- Password Policy Note -->
+          <div class="bg-light p-3 rounded-3 border mb-3">
+            <small class="text-primary fw-bold d-block mb-1">
+              <i class="bi bi-shield-lock-fill me-1"></i>Password Security Standard:
+            </small>
+            <ul class="text-muted mb-0 ps-3 small" style="font-size:0.75rem;">
+              <li>At least 10 characters in length</li>
+              <li>Includes uppercase, lowercase, numbers, and symbols</li>
+            </ul>
+          </div>
+
+          <!-- Role Notice -->
+          <div class="bg-light p-3 rounded-3 border mb-4">
+            <small class="text-dark fw-bold d-block mb-1">
+              <i class="bi bi-info-circle me-1 text-primary"></i>Account Lifecycle:
+            </small>
+            <div class="text-muted small" style="font-size:0.75rem;">
+              New accounts default to <strong>Read-Only Reviewer</strong> and become immediately active upon verifying
+              the email OTP code.
+            </div>
+          </div>
+
+          <!-- Submit -->
+          <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold shadow-sm">
+            <i class="bi bi-person-check-fill me-1"></i> Create Account &amp; Send OTP
+          </button>
+        </form>
+
+        <div class="text-center mt-4 pt-3 border-top">
+          <span class="text-muted small">Already have an account? </span>
+          <a href="{{ url_for('auth.login') }}" class="text-primary small fw-semibold text-decoration-none">
+            Sign In Here
+          </a>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const toggleBtn = document.getElementById("toggleRegPwdBtn");
+    const pwdInput = document.getElementById("password");
+    const icon = document.getElementById("toggleRegPwdIcon");
+    if (toggleBtn && pwdInput) {
+      toggleBtn.addEventListener("click", function () {
+        if (pwdInput.type === "password") {
+          pwdInput.type = "text";
+          icon.classList.remove("bi-eye");
+          icon.classList.add("bi-eye-slash");
+        } else {
+          pwdInput.type = "password";
+          icon.classList.remove("bi-eye-slash");
+          icon.classList.add("bi-eye");
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

@@ -2,28 +2,44 @@
 
 {% block title %}Investigator Account Management | ForensicChain{% endblock %}
 
-{% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-  <div>
-    <h4 class="text-light fw-bold mb-1"><i class="bi bi-people-fill text-warning me-2"></i>Investigator Account Management</h4>
-    <p class="text-muted small mb-0">Role-Based Access Control (RBAC) &bull; Personnel Directory &bull; Account Lifecycle</p>
-  </div>
-  <button class="btn btn-warning btn-sm text-dark fw-semibold" data-bs-toggle="modal" data-bs-target="#createUserModal">
-    <i class="bi bi-person-plus-fill me-1"></i> Register New Investigator
+{% block page_icon %}<i class="bi bi-people-fill text-primary"></i>{% endblock %}
+
+{% block breadcrumb %}
+<div class="fc-breadcrumb">
+  <a href="{{ url_for('main.dashboard') }}"><i class="bi bi-house-door me-1"></i>Home</a>
+  <i class="bi bi-chevron-right small text-muted"></i>
+  <span class="active">User Management</span>
+</div>
+{% endblock %}
+
+{% block page_actions %}
+<div class="d-flex align-items-center gap-2">
+  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createUserModal">
+    <i class="bi bi-person-plus-fill me-1"></i>Register New Investigator
   </button>
 </div>
+{% endblock %}
 
-<!-- Users Table -->
-<div class="card bg-dark border-secondary shadow-sm">
+{% block content %}
+
+<!-- USERS INVENTORY CARD -->
+<div class="card mb-4">
+  <div class="card-header">
+    <span class="fw-bold small text-uppercase text-muted tracking-wide">
+      <i class="bi bi-people text-primary me-2"></i>Active Personnel Directory &amp; RBAC Control
+    </span>
+    <span class="badge bg-light text-primary border">{{ users | length }} Registered Accounts</span>
+  </div>
+
   <div class="card-body p-0">
     <div class="table-responsive">
-      <table class="table table-dark table-hover mb-0 align-middle">
+      <table class="table table-hover mb-0 align-middle small">
         <thead>
-          <tr class="border-secondary text-secondary small text-uppercase">
+          <tr>
             <th class="ps-3">Investigator</th>
-            <th>Email</th>
-            <th>Role</th>
-            <th>Status</th>
+            <th>Email &amp; Verification</th>
+            <th>Assigned Role</th>
+            <th>Lifecycle Status</th>
             <th>Failed Logins</th>
             <th>Registered (UTC)</th>
             <th>Last Login (UTC)</th>
@@ -32,35 +48,48 @@
         </thead>
         <tbody>
           {% for u in users %}
-          <tr class="border-secondary">
+          <tr>
             <td class="ps-3">
-              <div class="fw-semibold text-light">{{ u.full_name }}</div>
+              <div class="fw-bold text-dark">{{ u.full_name }}</div>
               <small class="text-muted font-mono">@{{ u.username }}</small>
             </td>
-            <td class="small text-light">{{ u.email }}</td>
             <td>
-              <span class="badge bg-{% if u.role == 'Administrator' %}danger{% elif u.role == 'Lead Investigator' %}warning text-dark{% elif u.role == 'Forensic Examiner' %}info text-dark{% elif u.role == 'Auditor' %}primary{% else %}secondary{% endif %}">
+              <div class="font-mono text-dark">{{ u.email }}</div>
+              {% if u.email_verified %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle py-0" style="font-size:0.65rem;">
+                  <i class="bi bi-check-circle-fill me-1"></i>Verified
+                </span>
+              {% else %}
+                <span class="badge bg-warning-subtle text-warning border border-warning-subtle py-0" style="font-size:0.65rem;">
+                  <i class="bi bi-exclamation-circle me-1"></i>Unverified
+                </span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge {% if u.role == 'Administrator' %}bg-primary text-white{% elif u.role == 'Lead Investigator' %}bg-primary-subtle text-primary border border-primary-subtle{% elif u.role == 'Forensic Examiner' %}bg-info-subtle text-info border border-info-subtle{% elif u.role == 'Auditor' %}bg-warning-subtle text-warning border border-warning-subtle{% else %}bg-light text-secondary border{% endif %}">
                 {{ u.role }}
               </span>
             </td>
             <td>
-              {% if not u.is_active %}
-                <span class="badge bg-danger"><i class="bi bi-x-circle-fill me-1"></i>Deactivated</span>
+              {% if u.lifecycle_status == 'Suspended' or not u.is_active %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-x-circle-fill me-1"></i>Suspended</span>
+              {% elif u.lifecycle_status == 'Rejected' %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-slash-circle me-1"></i>Rejected</span>
+              {% elif u.lifecycle_status == 'Email Pending' %}
+                <span class="badge bg-warning-subtle text-warning border border-warning-subtle"><i class="bi bi-envelope-exclamation me-1"></i>Email Pending</span>
               {% elif u.locked_until %}
-                <span class="badge bg-danger"><i class="bi bi-lock-fill me-1"></i>Locked</span>
-              {% elif u.must_change_password %}
-                <span class="badge bg-warning text-dark"><i class="bi bi-key-fill me-1"></i>Must Change</span>
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-lock-fill me-1"></i>Locked</span>
               {% else %}
-                <span class="badge bg-success"><i class="bi bi-check-circle-fill me-1"></i>Active</span>
+                <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle-fill me-1"></i>Active</span>
               {% endif %}
             </td>
             <td>
-              <span class="small font-mono {% if u.failed_login_attempts > 0 %}text-warning fw-bold{% else %}text-muted{% endif %}">
+              <span class="font-mono {% if u.failed_login_attempts > 0 %}text-danger fw-bold{% else %}text-muted{% endif %}">
                 {{ u.failed_login_attempts }}
               </span>
             </td>
-            <td class="small text-muted font-mono">{{ u.created_at.strftime('%Y-%m-%d %H:%M') if u.created_at else 'N/A' }}</td>
-            <td class="small text-muted font-mono">{{ u.last_login.strftime('%Y-%m-%d %H:%M') if u.last_login else 'Never' }}</td>
+            <td class="text-muted font-mono">{{ u.created_at.strftime('%Y-%m-%d %H:%M') if u.created_at else '—' }}</td>
+            <td class="text-muted font-mono">{{ u.last_login.strftime('%Y-%m-%d %H:%M') if u.last_login else 'Never' }}</td>
             <td class="text-end pe-3">
               <div class="d-flex justify-content-end gap-1">
                 {% if u.locked_until %}
@@ -72,70 +101,133 @@
                 </form>
                 {% endif %}
 
-                <form method="POST" action="{{ url_for('auth.toggle_user', user_id=u.id) }}">
+                {% if u.pending_approval and u.role != 'Read-Only Reviewer' %}
+                <form method="POST" action="{{ url_for('auth.approve_user', user_id=u.id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button type="submit" class="btn btn-outline-{% if u.is_active %}danger{% else %}success{% endif %} btn-sm py-0 px-2" title="{% if u.is_active %}Deactivate{% else %}Activate{% endif %}">
-                    <i class="bi bi-power"></i>
+                  <button type="submit" class="btn btn-outline-success btn-sm py-0 px-2" title="Approve Account">
+                    <i class="bi bi-check2"></i>
                   </button>
                 </form>
+                {% endif %}
 
-                <button class="btn btn-outline-secondary btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#roleModal{{ u.id }}" title="Change Role">
-                  <i class="bi bi-shield-shaded"></i>
-                </button>
-
-                <button class="btn btn-outline-info btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#resetModal{{ u.id }}" title="Reset Password">
-                  <i class="bi bi-key-fill"></i>
-                </button>
+                <!-- Action Dropdown -->
+                <div class="dropdown">
+                  <button class="btn btn-outline-secondary btn-sm py-0 px-2" data-bs-toggle="dropdown">
+                    <i class="bi bi-three-dots"></i>
+                  </button>
+                  <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3 small">
+                    <li>
+                      <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#emailModal{{ u.id }}">
+                        <i class="bi bi-envelope-at me-2 text-primary"></i>Update Email
+                      </a>
+                    </li>
+                    <li>
+                      <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#roleModal{{ u.id }}">
+                        <i class="bi bi-person-gear me-2 text-primary"></i>Change RBAC Role
+                      </a>
+                    </li>
+                    <li>
+                      <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#resetModal{{ u.id }}">
+                        <i class="bi bi-key me-2 text-warning"></i>Reset Password
+                      </a>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    {% if u.is_active and u.username != 'admin' %}
+                    <li>
+                      <form method="POST" action="{{ url_for('auth.suspend_user', user_id=u.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="dropdown-item text-danger">
+                          <i class="bi bi-pause-circle me-2"></i>Suspend Account
+                        </button>
+                      </form>
+                    </li>
+                    {% elif not u.is_active %}
+                    <li>
+                      <form method="POST" action="{{ url_for('auth.activate_user', user_id=u.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="dropdown-item text-success">
+                          <i class="bi bi-play-circle me-2"></i>Re-activate Account
+                        </button>
+                      </form>
+                    </li>
+                    {% endif %}
+                  </ul>
+                </div>
               </div>
 
-              <!-- Reset Password Modal -->
-              <div class="modal fade" id="resetModal{{ u.id }}" tabindex="-1">
-                <div class="modal-dialog modal-sm">
-                  <div class="modal-content bg-dark border-secondary">
-                    <div class="modal-header border-secondary">
-                      <h6 class="modal-title text-light">Reset Password: {{ u.username }}</h6>
-                      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+              <!-- Update Email Modal -->
+              <div class="modal fade" id="emailModal{{ u.id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-sm">
+                  <div class="modal-content border-0 shadow-lg rounded-4">
+                    <div class="modal-header border-bottom">
+                      <h6 class="modal-title fw-bold text-dark">Update Email: {{ u.username }}</h6>
+                      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
-                    <form method="POST" action="{{ url_for('auth.admin_reset_password', user_id=u.id) }}">
+                    <form method="POST" action="{{ url_for('auth.update_user_email', user_id=u.id) }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <div class="modal-body text-start">
-                        <label class="form-label small text-muted">Temporary Password (optional)</label>
-                        <input type="password" name="temp_password" class="form-control form-control-sm bg-black border-secondary text-light mb-2" placeholder="Leave blank to auto-generate">
-                        <small class="text-muted d-block" style="font-size:0.7rem;">User will be required to change this password on next login.</small>
+                      <div class="modal-body text-start p-3">
+                        <div class="small text-muted mb-2">Current: <code>{{ u.email }}</code></div>
+                        <label class="form-label small fw-bold text-muted text-uppercase">New Corporate Email</label>
+                        <input type="email" name="email" class="form-control form-control-sm mb-2" required placeholder="user@domain.com">
+                        <small class="text-muted d-block" style="font-size:0.7rem;">A 6-digit OTP challenge will be sent to the new address before activation.</small>
                       </div>
-                      <div class="modal-footer border-secondary">
-                        <button type="submit" class="btn btn-warning btn-sm text-dark fw-semibold">Confirm Reset</button>
+                      <div class="modal-footer border-top bg-light rounded-bottom-4">
+                        <button type="submit" class="btn btn-primary btn-sm">Dispatch Verification OTP</button>
                       </div>
                     </form>
                   </div>
                 </div>
               </div>
 
-              <!-- Role Modal -->
-              <div class="modal fade" id="roleModal{{ u.id }}" tabindex="-1">
-                <div class="modal-dialog modal-sm">
-                  <div class="modal-content bg-dark border-secondary">
-                    <div class="modal-header border-secondary">
-                      <h6 class="modal-title text-light">Modify Role: {{ u.username }}</h6>
-                      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+              <!-- Reset Password Modal -->
+              <div class="modal fade" id="resetModal{{ u.id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-sm">
+                  <div class="modal-content border-0 shadow-lg rounded-4">
+                    <div class="modal-header border-bottom">
+                      <h6 class="modal-title fw-bold text-dark">Reset Password: {{ u.username }}</h6>
+                      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <form method="POST" action="{{ url_for('auth.admin_reset_password', user_id=u.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <div class="modal-body text-start p-3">
+                        <label class="form-label small fw-bold text-muted text-uppercase">Temporary Password</label>
+                        <input type="password" name="temp_password" class="form-control form-control-sm mb-2" placeholder="Leave blank to auto-generate">
+                        <small class="text-muted d-block" style="font-size:0.7rem;">User will be prompted to change on next login.</small>
+                      </div>
+                      <div class="modal-footer border-top bg-light rounded-bottom-4">
+                        <button type="submit" class="btn btn-primary btn-sm">Confirm Reset</button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Modify Role Modal -->
+              <div class="modal fade" id="roleModal{{ u.id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-sm">
+                  <div class="modal-content border-0 shadow-lg rounded-4">
+                    <div class="modal-header border-bottom">
+                      <h6 class="modal-title fw-bold text-dark">Modify Role: {{ u.username }}</h6>
+                      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <form method="POST" action="{{ url_for('auth.update_user_role', user_id=u.id) }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <div class="modal-body text-start">
-                        <label class="form-label small text-muted">Select RBAC Role</label>
-                        <select name="role" class="form-select form-select-sm bg-black border-secondary text-light">
+                      <div class="modal-body text-start p-3">
+                        <label class="form-label small fw-bold text-muted text-uppercase">Select RBAC Role</label>
+                        <select name="role" class="form-select form-select-sm">
                           {% for r in roles %}
                             <option value="{{ r }}" {% if r == u.role %}selected{% endif %}>{{ r }}</option>
                           {% endfor %}
                         </select>
                       </div>
-                      <div class="modal-footer border-secondary">
-                        <button type="submit" class="btn btn-warning btn-sm text-dark fw-semibold">Save Role</button>
+                      <div class="modal-footer border-top bg-light rounded-bottom-4">
+                        <button type="submit" class="btn btn-primary btn-sm">Save Role</button>
                       </div>
                     </form>
                   </div>
                 </div>
               </div>
+
             </td>
           </tr>
           {% endfor %}
@@ -145,48 +237,51 @@
   </div>
 </div>
 
-<!-- Register Modal -->
-<div class="modal fade" id="createUserModal" tabindex="-1">
-  <div class="modal-dialog">
-    <div class="modal-content bg-dark border-secondary">
-      <div class="modal-header border-secondary">
-        <h5 class="modal-title text-light"><i class="bi bi-person-plus-fill text-warning me-2"></i>Register Investigator</h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+<!-- MODAL: REGISTER INVESTIGATOR -->
+<div class="modal fade" id="createUserModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg rounded-4">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold text-dark">
+          <i class="bi bi-person-plus-fill text-primary me-2"></i>Register Investigator Account
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <form method="POST" action="{{ url_for('auth.create_user') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="modal-body">
+        <div class="modal-body p-4">
           <div class="mb-3">
-            <label class="form-label small text-muted">Full Name</label>
-            <input type="text" name="full_name" class="form-control form-control-sm bg-black border-secondary text-light" required placeholder="e.g. Dr. Jane Smith">
+            <label class="form-label small fw-bold text-muted text-uppercase">Full Legal Name</label>
+            <input type="text" name="full_name" class="form-control" required placeholder="e.g. Dr. Jane Smith">
           </div>
           <div class="mb-3">
-            <label class="form-label small text-muted">Username</label>
-            <input type="text" name="username" class="form-control form-control-sm bg-black border-secondary text-light" required placeholder="e.g. jsmith">
+            <label class="form-label small fw-bold text-muted text-uppercase">Username</label>
+            <input type="text" name="username" class="form-control font-mono" required placeholder="e.g. jsmith">
           </div>
           <div class="mb-3">
-            <label class="form-label small text-muted">Corporate Email</label>
-            <input type="email" name="email" class="form-control form-control-sm bg-black border-secondary text-light" required placeholder="jsmith@forensics.corp">
+            <label class="form-label small fw-bold text-muted text-uppercase">Corporate Email Address</label>
+            <input type="email" name="email" class="form-control font-mono" required placeholder="jsmith@corporate.com">
           </div>
           <div class="mb-3">
-            <label class="form-label small text-muted">Initial Password</label>
-            <input type="password" name="password" class="form-control form-control-sm bg-black border-secondary text-light" required placeholder="Secure passphrase">
+            <label class="form-label small fw-bold text-muted text-uppercase">Initial Password</label>
+            <input type="password" name="password" class="form-control" required placeholder="Minimum 10 characters">
           </div>
           <div class="mb-3">
-            <label class="form-label small text-muted">Assigned RBAC Role</label>
-            <select name="role" class="form-select form-select-sm bg-black border-secondary text-light">
+            <label class="form-label small fw-bold text-muted text-uppercase">Assigned RBAC Role</label>
+            <select name="role" class="form-select">
               {% for r in roles %}
                 <option value="{{ r }}">{{ r }}</option>
               {% endfor %}
             </select>
           </div>
         </div>
-        <div class="modal-footer border-secondary">
-          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-warning btn-sm text-dark fw-semibold">Register Account</button>
+        <div class="modal-footer border-top bg-light rounded-bottom-4">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm px-3">Create Investigator Account</button>
         </div>
       </form>
     </div>
   </div>
 </div>
+
 {% endblock %}

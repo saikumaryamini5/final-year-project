@@ -6,14 +6,15 @@ Phase 6 — Secure Deployment, Investigator Collaboration & Advanced Evidence Au
 import io
 import os
 import hashlib
+from pathlib import Path
 from datetime import datetime
-from flask import Blueprint, render_template, request, Response, send_file, flash, redirect, url_for, jsonify, current_app
+from flask import Blueprint, render_template, request, Response, send_file, flash, redirect, url_for, jsonify, current_app, abort
 
 from app import db
 from app.models.evidence import Evidence
 from app.models.custody import CustodyEvent
 from app.models.investigation import Investigation
-from app.models.user import ExportedReport
+from app.models.user import ExportedReport, ROLE_ADMINISTRATOR, ROLE_AUDITOR
 from app.utils.forensics import (
     export_audit_log_json,
     export_audit_log_csv,
@@ -21,34 +22,50 @@ from app.utils.forensics import (
 )
 from app.forensics.report_signer import verify_exported_report
 from app.utils.audit import record_audit_event
-from app.utils.security import login_required, permission_required, get_current_user
+from app.utils.security import (
+    login_required,
+    permission_required,
+    get_current_user,
+    filter_cases_by_user,
+    filter_evidence_by_user,
+    filter_reports_by_user,
+    evidence_access_required,
+)
 
 reports_bp = Blueprint("reports", __name__)
 
 
 @reports_bp.route("/")
+@login_required
 def reports_home():
-    """Reports module — summary statistics and export options."""
-    total_evidence = Evidence.query.count()
-    total_events = CustodyEvent.query.count()
-    total_investigations = Investigation.query.count()
-    verified = Evidence.query.filter_by(status="verified").count()
-    flagged = Evidence.query.filter_by(status="flagged").count()
+    """Reports module — summary statistics and export options filtered per user."""
+    user = get_current_user()
+
+    ev_query = filter_evidence_by_user(Evidence.query, user)
+    case_query = filter_cases_by_user(Investigation.query, user)
+    rep_query = filter_reports_by_user(ExportedReport.query, user)
+
+    total_evidence = ev_query.count()
+    total_investigations = case_query.count()
+    verified = filter_evidence_by_user(Evidence.query.filter_by(status="verified"), user).count()
+    flagged = filter_evidence_by_user(Evidence.query.filter_by(status="flagged"), user).count()
 
     # Evidence by status
     statuses = ["pending", "verified", "under_analysis", "archived", "flagged"]
-    status_counts = {s: Evidence.query.filter_by(status=s).count() for s in statuses}
+    status_counts = {s: filter_evidence_by_user(Evidence.query.filter_by(status=s), user).count() for s in statuses}
 
     # Evidence by platform
     platforms = ["Slack", "Microsoft Outlook", "Microsoft Teams", "Discord", "Network Monitor"]
     platform_counts = {
-        p: Evidence.query.filter_by(source_platform=p).count() for p in platforms
+        p: filter_evidence_by_user(Evidence.query.filter_by(source_platform=p), user).count() for p in platforms
     }
 
-    # Evidence list for individual report generation
-    evidence_items = Evidence.query.order_by(Evidence.upload_timestamp.desc()).all()
-    investigations = Investigation.query.order_by(Investigation.created_at.desc()).all()
-    recent_reports = ExportedReport.query.order_by(ExportedReport.generated_at.desc()).limit(10).all()
+    # Evidence and cases lists for report generation
+    evidence_items = ev_query.order_by(Evidence.upload_timestamp.desc()).all()
+    investigations = case_query.order_by(Investigation.created_at.desc()).all()
+    recent_reports = rep_query.order_by(ExportedReport.generated_at.desc()).limit(10).all()
+
+    total_events = CustodyEvent.query.count() if (user and user.role in (ROLE_ADMINISTRATOR, ROLE_AUDITOR)) else 0
 
     return render_template(
         "reports/home.html",
@@ -67,6 +84,7 @@ def reports_home():
 
 
 @reports_bp.route("/audit/json")
+@login_required
 def export_full_audit_json():
     """Export complete forensic audit trail in JSON format."""
     json_data = export_audit_log_json()
@@ -83,6 +101,7 @@ def export_full_audit_json():
 
 
 @reports_bp.route("/audit/csv")
+@login_required
 def export_full_audit_csv():
     """Export complete forensic audit trail in CSV format."""
     csv_data = export_audit_log_csv()
@@ -99,6 +118,8 @@ def export_full_audit_csv():
 
 
 @reports_bp.route("/evidence/<evidence_id>/pdf")
+@login_required
+@evidence_access_required
 def evidence_pdf_report(evidence_id):
     """Download official forensic report PDF for an evidence item."""
     evidence = Evidence.query.filter_by(evidence_id=evidence_id).first_or_404()
@@ -118,6 +139,7 @@ def evidence_pdf_report(evidence_id):
 
 
 @reports_bp.route("/verify", methods=["GET", "POST"])
+@login_required
 def verify_report_endpoint():
     """
     Cryptographic Report Authentication & Integrity Verification.
@@ -165,7 +187,8 @@ def verify_report_endpoint():
         if request.is_json:
             return jsonify(result)
 
-    recent_reports = ExportedReport.query.order_by(ExportedReport.generated_at.desc()).limit(15).all()
+    user = get_current_user()
+    recent_reports = filter_reports_by_user(ExportedReport.query, user).order_by(ExportedReport.generated_at.desc()).limit(15).all()
     return render_template(
         "reports/verify.html",
         page_title="Cryptographic Report Authentication",
@@ -175,9 +198,20 @@ def verify_report_endpoint():
 
 
 @reports_bp.route("/<report_id>/download")
+@login_required
 def download_exported_report(report_id: str):
     """Download a previously generated, signed forensic report."""
+    user = get_current_user()
     rep = ExportedReport.query.filter_by(report_id=report_id).first_or_404()
+
+    if user and user.role not in (ROLE_ADMINISTRATOR, ROLE_AUDITOR):
+        if rep.case_id:
+            if not user.can_access_case(rep.case_id):
+                abort(403)
+        else:
+            if rep.user_id and rep.user_id != user.id and rep.generated_by not in (user.username, user.full_name):
+                abort(403)
+
     p = Path(rep.file_path)
     if not p.exists():
         flash("Report file not found on disk.", "danger")

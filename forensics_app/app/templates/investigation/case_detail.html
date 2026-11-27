@@ -2,541 +2,766 @@
 
 {% block title %}Case {{ case.case_id }} | ForensicChain{% endblock %}
 
-{% block content %}
-<div class="fc-container py-3">
+{% block page_icon %}<i class="bi bi-briefcase-fill text-primary"></i>{% endblock %}
 
-  <!-- Breadcrumb & Case Header -->
-  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-    <div>
-      <nav aria-label="breadcrumb">
-        <ol class="breadcrumb mb-1">
-          <li class="breadcrumb-item"><a href="{{ url_for('investigation.dashboard') }}" class="text-warning">Threat Dashboard</a></li>
-          <li class="breadcrumb-item"><a href="{{ url_for('investigation.list_cases') }}" class="text-warning">Cases</a></li>
-          <li class="breadcrumb-item active text-light font-mono">{{ case.case_id }}</li>
-        </ol>
-      </nav>
-      <h3 class="text-light fw-bold mb-0">
-        <i class="bi bi-briefcase-fill text-warning me-2"></i>{{ case.title }}
-      </h3>
-    </div>
-    <div class="d-flex gap-2 align-items-center flex-wrap">
-      <span class="badge {{ case.status_badge_class() }} fs-6">{{ case.status|upper }}</span>
-      <span class="badge {{ case.severity_badge_class() }} fs-6">{{ case.severity|upper }} SEVERITY</span>
-      <form action="{{ url_for('investigation.run_case_analysis', case_id=case.case_id) }}" method="POST" class="d-inline">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="btn btn-warning btn-sm text-dark fw-semibold">
-          <i class="bi bi-cpu me-1"></i>Run Automated Forensic Ingestion
-        </button>
-      </form>
-      <a href="{{ url_for('investigation.download_case_pdf', case_id=case.case_id) }}" class="btn btn-outline-light btn-sm">
-        <i class="bi bi-file-earmark-pdf me-1"></i>Export &amp; Sign PDF Report
-      </a>
-    </div>
-  </div>
+{% block breadcrumb %}
+<div class="fc-breadcrumb">
+  <a href="{{ url_for('main.dashboard') }}"><i class="bi bi-house-door me-1"></i>Home</a>
+  <i class="bi bi-chevron-right small text-muted"></i>
+  <a href="{{ url_for('investigation.list_cases') }}">Cases</a>
+  <i class="bi bi-chevron-right small text-muted"></i>
+  <span class="active font-mono">{{ case.case_id }}</span>
+</div>
+{% endblock %}
 
-  <!-- Description / Scope Alert -->
-  {% if case.description %}
-  <div class="card fc-card bg-dark border-secondary mb-4">
-    <div class="card-body">
-      <h6 class="text-warning fw-semibold mb-1"><i class="bi bi-info-circle me-1"></i>Investigation Scope &amp; Notes</h6>
-      <p class="text-light small mb-0">{{ case.description }}</p>
-    </div>
-  </div>
+{% block page_actions %}
+<div class="d-flex align-items-center gap-2 flex-wrap">
+  <span class="badge {% if case.status == 'active' %}bg-success-subtle text-success border border-success-subtle{% else %}bg-secondary-subtle text-secondary border{% endif %} px-3 py-2">
+    {{ case.status | upper }}
+  </span>
+  <span class="badge {% if case.severity == 'critical' %}bg-danger-subtle text-danger border border-danger-subtle{% elif case.severity == 'high' %}bg-warning-subtle text-warning border border-warning-subtle{% else %}bg-secondary-subtle text-secondary border{% endif %} px-3 py-2">
+    {{ case.severity | upper }} SEVERITY
+  </span>
+  <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#uploadEvidenceModal">
+    <i class="bi bi-cloud-arrow-up-fill me-1"></i>Upload Evidence
+  </button>
+  <form action="{{ url_for('investigation.run_case_analysis', case_id=case.case_id) }}" method="POST" class="d-inline mb-0">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-primary btn-sm">
+      <i class="bi bi-cpu-fill me-1"></i>Run Automated Analysis
+    </button>
+  </form>
+  <a href="{{ url_for('analysis.analysis_home', case_id=case.case_id) }}" class="btn btn-outline-dark btn-sm">
+    <i class="bi bi-chat-dots-fill me-1"></i>Forensic Chat
+  </a>
+  <a href="{{ url_for('custody.custody_log') }}" class="btn btn-outline-secondary btn-sm" title="View Chain of Custody">
+    <i class="bi bi-shield-lock-fill me-1"></i>Custody Log
+  </a>
+  <a href="{{ url_for('blockchain.ledger_dashboard') }}" class="btn btn-outline-secondary btn-sm" title="Verify Blockchain Ledger">
+    <i class="bi bi-link-45deg me-1"></i>Blockchain
+  </a>
+  <a href="{{ url_for('investigation.download_case_pdf', case_id=case.case_id) }}" class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-file-earmark-pdf-fill me-1"></i>Export Verified PDF
+  </a>
+  {% if is_admin %}
+  <button type="button" class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#assignOwnerModal" title="Manage Case Ownership">
+    <i class="bi bi-person-gear me-1"></i>Assign Owner
+  </button>
   {% endif %}
+</div>
+{% endblock %}
 
-  <!-- Collaboration & Team Management Row -->
-  <div class="row g-4 mb-4">
-    <!-- Assigned Investigators -->
-    <div class="col-lg-5">
-      <div class="card fc-card bg-dark border-secondary h-100">
-        <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center py-2">
-          <span class="text-light fw-semibold small">
-            <i class="bi bi-people-fill text-warning me-2"></i>Investigation Team ({{ assignments|length }})
+{% block content %}
+
+<!-- CASE OVERVIEW BANNER -->
+<div class="card mb-4">
+  <div class="card-body p-4">
+    <div class="row align-items-center g-3">
+      <div class="col-lg-8">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="font-mono fw-bold text-primary small bg-light border px-2 py-1 rounded">
+            {{ case.case_id }}
           </span>
-          <button class="btn btn-outline-warning btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#assignInvestigatorModal">
-            <i class="bi bi-person-plus-fill me-1"></i>Assign
-          </button>
-        </div>
-        <div class="card-body p-0">
-          <ul class="list-group list-group-flush small bg-transparent">
-            <li class="list-group-item bg-transparent text-light border-secondary d-flex justify-content-between align-items-center py-2">
-              <div>
-                <span class="fw-bold">{{ case.assigned_to or 'Primary Lead' }}</span>
-                <span class="text-muted d-block font-mono" style="font-size:0.75rem;">Created by @{{ case.created_by }}</span>
-              </div>
-              <span class="badge bg-warning text-dark">Lead</span>
-            </li>
-            {% for a in assignments %}
-            <li class="list-group-item bg-transparent text-light border-secondary d-flex justify-content-between align-items-center py-2">
-              <div>
-                <span class="fw-semibold">{{ a.user.full_name if a.user else 'Investigator' }}</span>
-                <span class="text-muted d-block font-mono" style="font-size:0.75rem;">@{{ a.user.username if a.user else 'unknown' }} &bull; Assigned by {{ a.assigned_by }}</span>
-              </div>
-              <span class="badge bg-info text-dark">{{ a.assigned_role }}</span>
-            </li>
-            {% endfor %}
-          </ul>
-        </div>
-      </div>
-    </div>
-
-    <!-- Collaborative Tasks -->
-    <div class="col-lg-7">
-      <div class="card fc-card bg-dark border-secondary h-100">
-        <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center py-2">
-          <span class="text-light fw-semibold small">
-            <i class="bi bi-list-task text-info me-2"></i>Investigation Tasks &amp; Milestones ({{ tasks|length }})
+          <span class="badge bg-light text-muted border">
+            <i class="bi bi-calendar3 me-1"></i>Initiated: {{ case.created_at.strftime('%b %d, %Y') if case.created_at else '—' }}
           </span>
-          <button class="btn btn-outline-info btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#newTaskModal">
-            <i class="bi bi-plus-circle-fill me-1"></i>New Task
-          </button>
-        </div>
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-dark table-hover table-sm align-middle mb-0" style="font-size:0.8rem;">
-              <thead>
-                <tr class="text-muted border-secondary">
-                  <th class="ps-3">Priority</th>
-                  <th>Task Title</th>
-                  <th>Assignee</th>
-                  <th>Status</th>
-                  <th class="text-end pe-3">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for t in tasks %}
-                <tr class="border-secondary">
-                  <td class="ps-3">
-                    <span class="badge bg-{% if t.priority == 'critical' %}danger{% elif t.priority == 'high' %}warning text-dark{% elif t.priority == 'medium' %}info text-dark{% else %}secondary{% endif %}">
-                      {{ t.priority|upper }}
-                    </span>
-                  </td>
-                  <td>
-                    <div class="fw-semibold text-light">{{ t.title }}</div>
-                    {% if t.description %}<small class="text-muted">{{ t.description[:60] }}…</small>{% endif %}
-                  </td>
-                  <td class="text-muted font-mono">{{ t.assigned_to or 'Unassigned' }}</td>
-                  <td>
-                    <span class="badge bg-{% if t.status == 'completed' %}success{% elif t.status == 'in_progress' %}primary{% elif t.status == 'blocked' %}danger{% else %}secondary{% endif %}">
-                      {{ t.status|replace('_', ' ')|title }}
-                    </span>
-                  </td>
-                  <td class="text-end pe-3">
-                    {% if t.status != 'completed' %}
-                    <form method="POST" action="{{ url_for('investigation.update_task', case_id=case.case_id, task_id=t.id) }}" class="d-inline">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <input type="hidden" name="status" value="completed">
-                      <button type="submit" class="btn btn-outline-success btn-sm py-0 px-2" title="Mark Complete">
-                        <i class="bi bi-check-lg"></i>
-                      </button>
-                    </form>
-                    {% else %}
-                    <small class="text-success"><i class="bi bi-check2-all me-1"></i>Done</small>
-                    {% endif %}
-                  </td>
-                </tr>
-                {% else %}
-                <tr><td colspan="5" class="text-center py-3 text-muted">No collaborative tasks assigned yet.</td></tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Main Grid: Linked Evidence & Recorded Findings -->
-  <div class="row g-4 mb-4">
-    <!-- Linked Evidence Column -->
-    <div class="col-lg-6">
-      <div class="card fc-card bg-dark border-secondary h-100">
-        <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center py-2">
-          <span class="text-light fw-semibold small">
-            <i class="bi bi-folder2-open text-primary me-2"></i>Linked Evidence ({{ evidence_items|length }})
+          <span class="badge bg-light text-muted border">
+            <i class="bi bi-person me-1"></i>Created by @{{ case.created_by }}
           </span>
-          <button class="btn btn-outline-light btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#assignEvidenceModal">
-            <i class="bi bi-link-45deg me-1"></i>Link Evidence
-          </button>
         </div>
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-dark table-hover table-sm align-middle mb-0" style="font-size:0.82rem;">
-              <thead>
-                <tr class="text-muted border-secondary small">
-                  <th class="ps-3">Evidence ID</th>
-                  <th>Platform / File</th>
-                  <th>Size</th>
-                  <th>Status</th>
-                  <th class="text-end pe-3">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for ev in evidence_items %}
-                <tr class="border-secondary">
-                  <td class="ps-3">
-                    <span class="font-mono text-warning small">{{ ev.evidence_id }}</span>
-                  </td>
-                  <td>
-                    <span class="text-light small fw-semibold">{{ ev.original_filename or ev.filename }}</span>
-                    <br/><small class="text-muted">{{ ev.source_platform or "Generic" }}</small>
-                  </td>
-                  <td class="text-muted small">{{ ev.file_size_human() }}</td>
-                  <td>
-                    <span class="badge {{ ev.status_badge_class() }}">{{ ev.status }}</span>
-                  </td>
-                  <td class="text-end pe-3">
-                    <a href="{{ url_for('investigation.analyze_single_evidence', evidence_id=ev.evidence_id) }}" class="btn btn-sm btn-outline-info py-0 px-2">
-                      Inspect
-                    </a>
-                  </td>
-                </tr>
-                {% else %}
-                <tr>
-                  <td colspan="5" class="text-center text-muted py-4">
-                    No evidence items linked to this case yet. Click "Link Evidence" or upload new files.
-                  </td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <h3 class="fw-bold text-dark mb-2">{{ case.title }}</h3>
+        <p class="text-muted mb-0 small">
+          {{ case.description or 'No scope narrative provided for this investigation.' }}
+        </p>
       </div>
-    </div>
-
-    <!-- Findings Column -->
-    <div class="col-lg-6">
-      <div class="card fc-card bg-dark border-secondary h-100">
-        <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center py-2">
-          <span class="text-light fw-semibold small">
-            <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Formal Findings ({{ findings|length }})
-          </span>
-          <button class="btn btn-outline-danger btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#newFindingModal">
-            <i class="bi bi-plus-circle me-1"></i>Record Finding
-          </button>
-        </div>
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-dark table-hover table-sm align-middle mb-0" style="font-size:0.82rem;">
-              <thead>
-                <tr class="text-muted border-secondary small">
-                  <th class="ps-3">Risk</th>
-                  <th>Classification</th>
-                  <th>Title</th>
-                  <th>Evidence</th>
-                  <th class="pe-3">Logged</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for f in findings %}
-                <tr class="border-secondary">
-                  <td class="ps-3">
-                    <span class="badge {{ f.risk_badge_class() }}">{{ f.risk_level }}</span>
-                  </td>
-                  <td>
-                    <span class="badge bg-secondary font-mono text-uppercase" style="font-size:0.65rem;">
-                      {{ f.finding_type|replace('_', ' ') }}
-                    </span>
-                  </td>
-                  <td>
-                    <span class="text-light fw-semibold small">{{ f.title }}</span>
-                  </td>
-                  <td class="font-mono text-warning small">
-                    {{ f.evidence_id or "Case-Level" }}
-                  </td>
-                  <td class="text-muted small pe-3">
-                    {{ f.created_at.strftime('%Y-%m-%d') }}
-                  </td>
-                </tr>
-                {% else %}
-                <tr>
-                  <td colspan="5" class="text-center text-muted py-4">
-                    No findings recorded. Add findings distinguishing observed fact, hypothesis, or interpretation.
-                  </td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Investigator Field Notes -->
-  <div class="card fc-card bg-dark border-secondary mb-4">
-    <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center py-2">
-      <span class="text-light fw-semibold small"><i class="bi bi-journal-text text-warning me-2"></i>Investigator Notes &amp; Observations ({{ notes|length }})</span>
-      <button class="btn btn-outline-warning btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#newNoteModal">
-        <i class="bi bi-pencil-square me-1"></i>Add Note
-      </button>
-    </div>
-    <div class="card-body">
-      {% if notes %}
-      <div class="list-group list-group-flush">
-        {% for n in notes %}
-        <div class="list-group-item bg-dark border-secondary text-light px-0 py-2">
-          <div class="d-flex justify-content-between align-items-center mb-1">
-            <span class="badge bg-secondary text-uppercase">{{ n.note_type }}</span>
-            <small class="text-muted">
-              Created by <b>{{ n.author }}</b> &bull; {{ n.created_at.strftime('%Y-%m-%d %H:%M UTC') }}
-              {% if n.updated_at %}
-                &bull; <span class="text-info">Modified by {{ n.modified_by }} ({{ n.updated_at.strftime('%Y-%m-%d %H:%M UTC') }})</span>
+      <div class="col-lg-4 text-lg-end">
+        <div class="bg-light p-3 rounded-3 border text-start">
+          <div class="d-flex justify-content-between mb-1 small text-muted">
+            <span>Case Owner:</span>
+            <strong class="text-dark">
+              {% if case.owner %}
+                {{ case.owner.full_name }} <small class="text-muted">(@{{ case.owner.username }})</small>
+              {% else %}
+                <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Legacy / Ownerless</span>
               {% endif %}
-            </small>
+            </strong>
           </div>
-          <p class="mb-1 small text-light">{{ n.content }}</p>
+          <div class="d-flex justify-content-between mb-1 small text-muted">
+            <span>Assigned Lead:</span>
+            <strong class="text-dark">{{ case.assigned_to or 'Unassigned' }}</strong>
+          </div>
+          <div class="d-flex justify-content-between mb-1 small text-muted">
+            <span>Linked Evidence:</span>
+            <strong class="text-primary">{{ evidence_items | length }} Item(s)</strong>
+          </div>
+          <div class="d-flex justify-content-between small text-muted">
+            <span>Formal Findings:</span>
+            <strong class="text-danger">{{ findings | length }} Recorded</strong>
+          </div>
         </div>
-        {% endfor %}
       </div>
-      {% else %}
-      <p class="text-muted small mb-0 text-center py-2">No field notes recorded yet.</p>
-      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- TEAM & TASKS ROW -->
+<div class="row g-4 mb-4">
+
+  <!-- Assigned Investigators -->
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-bold small text-uppercase text-muted tracking-wide">
+          <i class="bi bi-people-fill text-primary me-2"></i>Investigation Team ({{ assignments | length }})
+        </span>
+        <div class="d-flex align-items-center gap-1">
+          {% if is_admin %}
+          <button type="button" class="btn btn-outline-warning btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#assignOwnerModal" title="Assign / Reassign Case Owner">
+            <i class="bi bi-person-gear me-1"></i>Owner
+          </button>
+          {% endif %}
+          <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#assignInvestigatorModal">
+            <i class="bi bi-person-plus me-1"></i>Assign
+          </button>
+        </div>
+      </div>
+      <div class="card-body p-0">
+        <ul class="list-group list-group-flush small">
+          <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+            <div>
+              <span class="fw-bold text-dark">{{ case.owner.full_name if case.owner else (case.created_by ~ ' (Legacy)') }}</span>
+              <small class="text-muted d-block font-mono">Case Owner / Primary Custodian</small>
+            </div>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Owner</span>
+          </li>
+          {% if case.assigned_to and case.assigned_to != (case.owner.full_name if case.owner else case.created_by) %}
+          <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+            <div>
+              <span class="fw-bold text-dark">{{ case.assigned_to }}</span>
+              <small class="text-muted d-block font-mono">Designated Lead Examiner</small>
+            </div>
+            <span class="badge bg-secondary-subtle text-secondary border">Lead</span>
+          </li>
+          {% endif %}
+          {% for a in assignments %}
+          <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+            <div>
+              <span class="fw-semibold text-dark">{{ a.user.full_name if a.user else 'Investigator' }}</span>
+              <small class="text-muted d-block font-mono">@{{ a.user.username if a.user else 'user' }} &bull; Assigned by {{ a.assigned_by }}</small>
+            </div>
+            <span class="badge bg-light text-secondary border">{{ a.assigned_role }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
     </div>
   </div>
 
-  <!-- Case Activity Stream -->
-  <div class="card fc-card bg-dark border-secondary mb-4">
-    <div class="card-header bg-dark border-secondary py-2">
-      <span class="text-light fw-semibold small"><i class="bi bi-clock-history text-info me-2"></i>Case Activity History (UTC)</span>
-    </div>
-    <div class="card-body p-0">
-      <ul class="list-group list-group-flush small bg-transparent">
-        {% for act in activities %}
-        <li class="list-group-item bg-transparent text-light border-secondary py-2 d-flex justify-content-between align-items-center">
-          <div>
-            <span class="badge bg-secondary me-2 font-mono">{{ act.activity_type }}</span>
-            <span>{{ act.description }}</span>
-            <span class="text-muted ms-2">&mdash; {{ act.user }}</span>
-          </div>
-          <span class="text-muted font-mono" style="font-size:0.75rem;">{{ act.timestamp.strftime('%Y-%m-%d %H:%M:%S UTC') }}</span>
-        </li>
-        {% else %}
-        <li class="list-group-item bg-transparent text-muted text-center py-3">No activity logged yet for this investigation.</li>
-        {% endfor %}
-      </ul>
+  <!-- Collaborative Tasks -->
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">
+        <span class="fw-bold small text-uppercase text-muted tracking-wide">
+          <i class="bi bi-list-task text-primary me-2"></i>Investigation Milestones &amp; Tasks ({{ tasks | length }})
+        </span>
+        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#newTaskModal">
+          <i class="bi bi-plus me-1"></i>New Task
+        </button>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 small">
+            <thead>
+              <tr>
+                <th class="ps-3">Priority</th>
+                <th>Title &amp; Scope</th>
+                <th>Assignee</th>
+                <th>Status</th>
+                <th class="text-end pe-3">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in tasks %}
+              <tr>
+                <td class="ps-3">
+                  <span class="badge {% if t.priority == 'critical' %}bg-danger-subtle text-danger border border-danger-subtle{% elif t.priority == 'high' %}bg-warning-subtle text-warning border border-warning-subtle{% else %}bg-secondary-subtle text-secondary border{% endif %}">
+                    {{ t.priority | upper }}
+                  </span>
+                </td>
+                <td>
+                  <div class="fw-semibold text-dark">{{ t.title }}</div>
+                  {% if t.description %}<small class="text-muted">{{ t.description | truncate(60) }}</small>{% endif %}
+                </td>
+                <td class="text-muted font-mono">{{ t.assigned_to or 'Unassigned' }}</td>
+                <td>
+                  <span class="badge {% if t.status == 'completed' %}bg-success-subtle text-success border border-success-subtle{% else %}bg-light text-dark border{% endif %}">
+                    {{ t.status | replace('_', ' ') | title }}
+                  </span>
+                </td>
+                <td class="text-end pe-3">
+                  {% if t.status != 'completed' %}
+                  <form method="POST" action="{{ url_for('investigation.update_task', case_id=case.case_id, task_id=t.id) }}" class="d-inline mb-0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="status" value="completed">
+                    <button type="submit" class="btn btn-outline-success btn-sm py-0 px-2" title="Mark Complete">
+                      <i class="bi bi-check2"></i>
+                    </button>
+                  </form>
+                  {% else %}
+                  <small class="text-success"><i class="bi bi-check2-all me-1"></i>Done</small>
+                  {% endif %}
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="5" class="text-center text-muted py-3 small">No collaborative tasks created yet.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </div>
 
 </div>
 
-<!-- Assign Investigator Modal -->
-<div class="modal fade" id="assignInvestigatorModal" tabindex="-1">
-  <div class="modal-dialog">
-    <div class="modal-content bg-dark border-secondary text-light">
-      <form action="{{ url_for('investigation.assign_investigator', case_id=case.case_id) }}" method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="modal-header border-secondary">
-          <h5 class="modal-title fw-bold"><i class="bi bi-person-plus-fill text-warning me-2"></i>Assign Investigator</h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+<!-- LINKED EVIDENCE & FORMAL FINDINGS ROW -->
+<div class="row g-4 mb-4">
+
+  <!-- Linked Evidence -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-bold small text-uppercase text-muted tracking-wide">
+          <i class="bi bi-folder2-open text-primary me-2"></i>Linked Evidence Archives ({{ evidence_items | length }})
+        </span>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-success btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#uploadEvidenceModal">
+            <i class="bi bi-cloud-arrow-up me-1"></i>Upload Evidence
+          </button>
+          <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#assignEvidenceModal">
+            <i class="bi bi-link-45deg me-1"></i>Link Evidence
+          </button>
         </div>
-        <div class="modal-body">
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 small">
+            <thead>
+              <tr>
+                <th class="ps-3">ID</th>
+                <th>File / Platform</th>
+                <th>SHA-256 Digest</th>
+                <th>Status</th>
+                <th class="text-end pe-3">Inspect</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ev in evidence_items %}
+              <tr>
+                <td class="ps-3">
+                  <a href="{{ url_for('evidence.detail', evidence_id=ev.evidence_id) }}" class="font-mono text-primary fw-semibold">
+                    {{ ev.evidence_id }}
+                  </a>
+                </td>
+                <td>
+                  <div class="fw-semibold text-dark text-truncate" style="max-width: 140px;">{{ ev.original_filename or ev.filename }}</div>
+                  <small class="text-muted">{{ ev.source_platform or 'Messaging' }}</small>
+                </td>
+                <td>
+                  <code class="text-muted small">{{ ev.sha256_hash[:12] }}…</code>
+                </td>
+                <td>
+                  <span class="badge {% if ev.status == 'verified' %}bg-success-subtle text-success border border-success-subtle{% else %}bg-warning-subtle text-warning border border-warning-subtle{% endif %}">
+                    {{ ev.status | replace('_', ' ') | title }}
+                  </span>
+                </td>
+                <td class="text-end pe-3">
+                  <a href="{{ url_for('investigation.analyze_single_evidence', evidence_id=ev.evidence_id) }}" class="btn btn-outline-primary btn-sm py-0 px-2" style="font-size:0.75rem;">
+                    Analyze
+                  </a>
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="5" class="text-center text-muted py-5 small">
+                  <i class="bi bi-folder-x fs-2 d-block mb-2 text-muted"></i>
+                  <div class="fw-semibold text-dark mb-1">No evidence uploaded yet.</div>
+                  <p class="text-muted mb-3">Upload evidence to begin forensic analysis.</p>
+                  <button type="button" class="btn btn-success btn-sm px-3" data-bs-toggle="modal" data-bs-target="#uploadEvidenceModal">
+                    <i class="bi bi-cloud-arrow-up-fill me-1"></i>Upload Evidence
+                  </button>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Formal Findings -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">
+        <span class="fw-bold small text-uppercase text-muted tracking-wide">
+          <i class="bi bi-shield-exclamation text-danger me-2"></i>Forensic Findings &amp; Observations ({{ findings | length }})
+        </span>
+        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#newFindingModal">
+          <i class="bi bi-plus-circle me-1"></i>Record Finding
+        </button>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 small">
+            <thead>
+              <tr>
+                <th class="ps-3">Risk</th>
+                <th>Classification</th>
+                <th>Title</th>
+                <th>Evidence</th>
+                <th class="pe-3">Logged</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for f in findings %}
+              <tr>
+                <td class="ps-3">
+                  <span class="badge {% if f.risk_level in ['CRITICAL', 'HIGH'] %}bg-danger-subtle text-danger border border-danger-subtle{% else %}bg-warning-subtle text-warning border border-warning-subtle{% endif %}">
+                    {{ f.risk_level }}
+                  </span>
+                </td>
+                <td>
+                  <span class="badge bg-light text-muted border text-uppercase" style="font-size:0.65rem;">
+                    {{ f.finding_type | replace('_', ' ') }}
+                  </span>
+                </td>
+                <td class="fw-semibold text-dark text-truncate" style="max-width: 160px;">{{ f.title }}</td>
+                <td class="font-mono text-muted small">{{ f.evidence_id or 'Case' }}</td>
+                <td class="text-muted small pe-3">{{ f.created_at.strftime('%Y-%m-%d') if f.created_at else '—' }}</td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="5" class="text-center text-muted py-4 small">
+                  No forensic findings recorded yet.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- FIELD NOTES & CASE ACTIVITY ROW -->
+<div class="row g-4 mb-4">
+
+  <!-- Investigator Notes Form & Log -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">
+        <span class="fw-bold small text-uppercase text-muted tracking-wide">
+          <i class="bi bi-journal-text text-primary me-2"></i>Investigator Field Notes ({{ notes | length }})
+        </span>
+      </div>
+      <div class="card-body p-3">
+        <!-- New Note Form -->
+        <form method="POST" action="{{ url_for('investigation.add_note', case_id=case.case_id) }}" class="mb-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-2">
+            <textarea name="content" class="form-control" rows="2" placeholder="Record chronological investigative finding or observation..." required></textarea>
+          </div>
+          <div class="d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+              <select name="note_type" class="form-select form-select-sm" style="width: auto;">
+                <option value="observation">Observation</option>
+                <option value="hypothesis">Hypothesis</option>
+                <option value="evidence_link">Evidence Link</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">
+              <i class="bi bi-plus-circle me-1"></i>Post Note
+            </button>
+          </div>
+        </form>
+
+        <div class="list-group list-group-flush border-top" style="max-height: 280px; overflow-y: auto;">
+          {% for n in notes %}
+          <div class="list-group-item px-2 py-2">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-semibold text-dark small"><i class="bi bi-person me-1 text-primary"></i>{{ n.author }}</span>
+              <span class="badge bg-light text-muted border text-uppercase" style="font-size:0.65rem;">{{ n.note_type }}</span>
+            </div>
+            <p class="text-dark small mb-1">{{ n.content }}</p>
+            <small class="text-muted font-mono" style="font-size:0.7rem;">{{ n.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</small>
+          </div>
+          {% else %}
+          <div class="text-center text-muted py-3 small">No field notes recorded.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chronological Case Activities -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">
+        <span class="fw-bold small text-uppercase text-muted tracking-wide">
+          <i class="bi bi-activity text-primary me-2"></i>Case Activity Stream
+        </span>
+        <span class="badge bg-light text-primary border">{{ activities | length }} Logged</span>
+      </div>
+      <div class="card-body p-0" style="max-height: 380px; overflow-y: auto;">
+        <ul class="list-group list-group-flush small">
+          {% for act in activities %}
+          <li class="list-group-item py-2 px-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-semibold text-dark">
+                <i class="bi bi-check2-circle text-primary me-1"></i>{{ act.activity_type | replace('_', ' ') | title }}
+              </span>
+              <span class="text-muted font-mono" style="font-size:0.7rem;">{{ act.timestamp.strftime('%H:%M:%S UTC') }}</span>
+            </div>
+            <p class="text-muted small mb-0">{{ act.description }}</p>
+            <small class="text-muted" style="font-size:0.68rem;">By: <strong>{{ act.user }}</strong></small>
+          </li>
+          {% else %}
+          <li class="list-group-item text-center text-muted py-4">No recent case activity.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL: ASSIGN INVESTIGATOR -->
+<div class="modal fade" id="assignInvestigatorModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg rounded-4">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold text-dark">
+          <i class="bi bi-person-plus-fill text-primary me-2"></i>Assign Investigator to Case
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('investigation.assign_investigator', case_id=case.case_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-body p-4">
           <div class="mb-3">
-            <label class="form-label text-muted small fw-semibold">SELECT INVESTIGATOR</label>
-            <select name="user_id" class="form-select bg-secondary text-light border-0" required>
+            <label class="form-label small fw-bold text-muted text-uppercase">Select Investigator Account</label>
+            <select name="user_id" class="form-select" required>
               {% for u in active_users %}
               <option value="{{ u.id }}">{{ u.full_name }} (@{{ u.username }} &bull; {{ u.role }})</option>
               {% endfor %}
             </select>
           </div>
           <div class="mb-3">
-            <label class="form-label text-muted small fw-semibold">ASSIGNED CASE ROLE</label>
-            <select name="assigned_role" class="form-select bg-secondary text-light border-0">
-              <option value="Lead">Lead Investigator</option>
-              <option value="Examiner" selected>Forensic Examiner</option>
-              <option value="Reviewer">Peer Reviewer / Auditor</option>
+            <label class="form-label small fw-bold text-muted text-uppercase">Assigned Case Role</label>
+            <select name="assigned_role" class="form-select">
+              <option value="Lead Examiner">Lead Examiner</option>
+              <option value="Forensic Analyst" selected>Forensic Analyst</option>
+              <option value="Peer Reviewer">Peer Reviewer</option>
+              <option value="Compliance Auditor">Compliance Auditor</option>
             </select>
           </div>
         </div>
-        <div class="modal-footer border-secondary">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-warning text-dark fw-semibold">Assign to Case</button>
+        <div class="modal-footer border-top bg-light rounded-bottom-4">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm px-3">Assign to Case</button>
         </div>
       </form>
     </div>
   </div>
 </div>
 
-<!-- New Task Modal -->
-<div class="modal fade" id="newTaskModal" tabindex="-1">
-  <div class="modal-dialog">
-    <div class="modal-content bg-dark border-secondary text-light">
-      <form action="{{ url_for('investigation.create_task', case_id=case.case_id) }}" method="POST">
+<!-- MODAL: LINK EVIDENCE -->
+<div class="modal fade" id="assignEvidenceModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg rounded-4">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold text-dark">
+          <i class="bi bi-link-45deg text-primary me-2"></i>Link Evidence Archive to Case
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('investigation.assign_evidence', case_id=case.case_id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="modal-header border-secondary">
-          <h5 class="modal-title fw-bold"><i class="bi bi-list-task text-info me-2"></i>Create Investigation Task</h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-        </div>
-        <div class="modal-body">
+        <div class="modal-body p-4">
+          {% if available_evidence %}
           <div class="mb-3">
-            <label class="form-label text-muted small fw-semibold">TASK TITLE</label>
-            <input type="text" name="title" class="form-control bg-secondary text-light border-0" placeholder="e.g. Ingest suspect Teams chat dump" required>
+            <label class="form-label small fw-bold text-muted text-uppercase">Select Evidence Record</label>
+            <select name="evidence_id" class="form-select" required>
+              {% for ev in available_evidence %}
+              <option value="{{ ev.evidence_id }}">{{ ev.evidence_id }} — {{ ev.original_filename or ev.filename }} ({{ ev.source_platform or 'Messaging' }})</option>
+              {% endfor %}
+            </select>
+            <small class="text-muted mt-1 d-block">Only unassigned or permitted evidence archives accessible to your account are displayed.</small>
           </div>
+          {% else %}
+          <div class="text-center py-4">
+            <i class="bi bi-inbox fs-2 text-muted d-block mb-2"></i>
+            <p class="text-muted mb-3">No unlinked evidence records available in your account.</p>
+            <button type="button" class="btn btn-success btn-sm" data-bs-dismiss="modal" data-bs-toggle="modal" data-bs-target="#uploadEvidenceModal">
+              <i class="bi bi-cloud-arrow-up-fill me-1"></i>Upload New Evidence File
+            </button>
+          </div>
+          {% endif %}
+        </div>
+        <div class="modal-footer border-top bg-light rounded-bottom-4">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          {% if available_evidence %}
+          <button type="submit" class="btn btn-primary btn-sm px-3">Link Evidence</button>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CREATE TASK -->
+<div class="modal fade" id="newTaskModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg rounded-4">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold text-dark">
+          <i class="bi bi-list-task text-primary me-2"></i>Create Collaborative Task
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('investigation.create_task', case_id=case.case_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-body p-4">
           <div class="mb-3">
-            <label class="form-label text-muted small fw-semibold">DESCRIPTION</label>
-            <textarea name="description" rows="2" class="form-control bg-secondary text-light border-0" placeholder="Objective, scope, and target artifacts..."></textarea>
+            <label class="form-label small fw-bold text-muted text-uppercase">Task Title</label>
+            <input type="text" name="title" class="form-control" placeholder="Verify Telegram timestamp normalization" required />
           </div>
           <div class="row g-2 mb-3">
-            <div class="col-md-6">
-              <label class="form-label text-muted small fw-semibold">PRIORITY</label>
-              <select name="priority" class="form-select bg-secondary text-light border-0">
+            <div class="col-6">
+              <label class="form-label small fw-bold text-muted text-uppercase">Priority</label>
+              <select name="priority" class="form-select">
                 <option value="low">Low</option>
                 <option value="medium" selected>Medium</option>
                 <option value="high">High</option>
                 <option value="critical">Critical</option>
               </select>
             </div>
-            <div class="col-md-6">
-              <label class="form-label text-muted small fw-semibold">ASSIGN TO</label>
-              <select name="assigned_to" class="form-select bg-secondary text-light border-0">
-                <option value="">Unassigned</option>
-                {% for u in active_users %}
-                <option value="{{ u.username }}">{{ u.full_name }}</option>
-                {% endfor %}
+            <div class="col-6">
+              <label class="form-label small fw-bold text-muted text-uppercase">Assignee</label>
+              <input type="text" name="assigned_to" class="form-control" value="{{ current_user.full_name }}" />
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-muted text-uppercase">Description</label>
+            <textarea name="description" class="form-control" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-top bg-light rounded-bottom-4">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm px-3">Create Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: RECORD FINDING -->
+<div class="modal fade" id="newFindingModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg rounded-4">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold text-dark">
+          <i class="bi bi-shield-exclamation text-danger me-2"></i>Record Forensic Finding
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('investigation.add_finding', case_id=case.case_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-body p-4">
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-muted text-uppercase">Finding Title</label>
+            <input type="text" name="title" class="form-control" placeholder="Suspected DB credential staging via unapproved cloud link" required />
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-bold text-muted text-uppercase">Risk Level</label>
+              <select name="risk_level" class="form-select">
+                <option value="LOW">Low</option>
+                <option value="MEDIUM" selected>Medium</option>
+                <option value="HIGH">High</option>
+                <option value="CRITICAL">Critical</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-bold text-muted text-uppercase">Classification Type</label>
+              <select name="finding_type" class="form-select">
+                <option value="observed_fact" selected>Observed Fact</option>
+                <option value="suspicious_indicator">Suspicious Indicator</option>
+                <option value="correlation">Correlation Link</option>
+                <option value="hypothesis">Hypothesis</option>
+                <option value="unverified_information">Unverified Information</option>
+                <option value="limitation">Technical Limitation</option>
               </select>
             </div>
           </div>
-        </div>
-        <div class="modal-footer border-secondary">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-info text-dark fw-semibold">Create Task</button>
-        </div>
-      </form>
-    </div>
-  </div>
-</div>
-
-<!-- Assign Evidence Modal -->
-<div class="modal fade" id="assignEvidenceModal" tabindex="-1">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content bg-dark border-secondary text-light">
-      <form action="{{ url_for('investigation.assign_evidence', case_id=case.case_id) }}" method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="modal-header border-secondary">
-          <h5 class="modal-title fw-bold"><i class="bi bi-link-45deg text-primary me-2"></i>Link Evidence to Case</h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-        </div>
-        <div class="modal-body">
-          <label class="form-label text-muted small fw-semibold">SELECT EVIDENCE ITEM</label>
-          <select name="evidence_id" class="form-select bg-secondary text-light border-0" required>
-            {% for item in all_evidence %}
-            <option value="{{ item.evidence_id }}" {% if item.case_id == case.case_id %}selected{% endif %}>
-              {{ item.evidence_id }} - {{ item.filename }} ({{ item.source_platform or "Generic" }})
-            </option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="modal-footer border-secondary">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-primary">Link to Case</button>
-        </div>
-      </form>
-    </div>
-  </div>
-</div>
-
-<!-- Add Finding Modal -->
-<div class="modal fade" id="newFindingModal" tabindex="-1">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content bg-dark border-secondary text-light">
-      <form action="{{ url_for('investigation.add_finding', case_id=case.case_id) }}" method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="modal-header border-secondary">
-          <h5 class="modal-title fw-bold"><i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Record Forensic Finding</h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-        </div>
-        <div class="modal-body">
           <div class="mb-3">
-            <label class="form-label text-muted small fw-semibold">FINDING CLASSIFICATION</label>
-            <select name="finding_type" class="form-select bg-secondary text-light border-0" required>
-              <option value="observed_fact">Observed Fact (Verifiable Log/Hash)</option>
-              <option value="analytical_interpretation">Analytical Interpretation (Examiner deduction)</option>
-              <option value="hypothesis">Hypothesis (Requires Corroboration)</option>
-              <option value="pending_verification">Pending Verification</option>
+            <label class="form-label small fw-bold text-muted text-uppercase">Associated Evidence</label>
+            <select name="evidence_id" class="form-select">
+              <option value="">Case-Level (General)</option>
+              {% for ev in evidence_items %}
+              <option value="{{ ev.evidence_id }}">{{ ev.evidence_id }} — {{ ev.filename }}</option>
+              {% endfor %}
             </select>
           </div>
           <div class="mb-3">
-            <label class="form-label text-muted small fw-semibold">FINDING TITLE</label>
-            <input type="text" name="title" class="form-control bg-secondary text-light border-0" placeholder="e.g. Off-hours Archive Exfiltration" required />
+            <label class="form-label small fw-bold text-muted text-uppercase">Narrative Details</label>
+            <textarea name="description" class="form-control" rows="3" placeholder="Provide factual description and supporting records..." required></textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-top bg-light rounded-bottom-4">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger btn-sm px-3">
+            <i class="bi bi-shield-check me-1"></i>Record &amp; Seal in Ledger
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: UPLOAD EVIDENCE DIRECTLY TO CASE -->
+<div class="modal fade" id="uploadEvidenceModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content border-0 shadow-lg rounded-4">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold text-dark">
+          <i class="bi bi-cloud-arrow-up-fill text-success me-2"></i>Upload Evidence Archive to Case {{ case.case_id }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('investigation.upload_evidence', case_id=case.case_id) }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-body p-4">
+          <div class="alert alert-primary d-flex align-items-center mb-3 py-2 small" role="alert">
+            <i class="bi bi-shield-check fs-5 me-2 flex-shrink-0"></i>
+            <div>Evidence uploaded here will be automatically bound to <strong>{{ case.case_id }}</strong>, sealed into the blockchain ledger, and set to read-only on physical disk.</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-muted text-uppercase">Evidence File <span class="text-danger">*</span></label>
+            <input type="file" name="evidence_file" class="form-control" required />
+            <small class="text-muted">Supported: JSON, CSV, TXT, LOG, PDF, ZIP, SQLITE, MBOX, EML, PST, PCAP, RAW, DD</small>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-muted text-uppercase">Evidence Title / Artifact Name</label>
+              <input type="text" name="title" class="form-control" placeholder="e.g. Target Mobile Chat Export or Insider Email Dump" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-muted text-uppercase">Source Platform / Artifact Category</label>
+              <select name="source_platform" class="form-select">
+                <option value="WhatsApp">WhatsApp</option>
+                <option value="Telegram">Telegram</option>
+                <option value="Signal">Signal</option>
+                <option value="Slack">Slack</option>
+                <option value="Microsoft Teams">Microsoft Teams</option>
+                <option value="Corporate Email">Corporate Email (MBOX / EML / PST)</option>
+                <option value="Generic Messaging" selected>Generic Messaging Archive</option>
+                <option value="Discord">Discord</option>
+                <option value="System Disk Image">System Disk Image</option>
+                <option value="Cloud Storage Dump">Cloud Storage Dump</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <label class="form-label small fw-bold text-muted text-uppercase">Acquisition Method</label>
+              <select name="acquisition_method" class="form-select form-select-sm">
+                <option value="Logical Forensics Export" selected>Logical Forensics Export</option>
+                <option value="Physical Disk Imaging">Physical Disk Imaging</option>
+                <option value="Cloud API Archive">Cloud API Archive</option>
+                <option value="Volunteer Insider Submission">Volunteer Insider Submission</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold text-muted text-uppercase">Acquisition Tool</label>
+              <input type="text" name="acquisition_tool" class="form-control form-select-sm" value="ForensicChain Evidence Ingestion Engine" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold text-muted text-uppercase">Acquisition Examiner</label>
+              <input type="text" name="acquisition_examiner" class="form-control form-select-sm" value="{{ current_user.full_name }}" />
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-muted text-uppercase">Chain of Custody Notes</label>
+            <textarea name="notes" class="form-control" rows="2" placeholder="Record chain of custody notes, target device specifications, or initial observations..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-top bg-light rounded-bottom-4">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-success btn-sm px-4">
+            <i class="bi bi-shield-lock-fill me-1"></i>Upload &amp; Seal in Ledger
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if is_admin %}
+<!-- MODAL: ASSIGN / REASSIGN CASE OWNER (ADMINISTRATOR ONLY) -->
+<div class="modal fade" id="assignOwnerModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg rounded-4">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold text-dark">
+          <i class="bi bi-person-gear text-primary me-2"></i>Manage Case Ownership
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('investigation.assign_case_owner', case_id=case.case_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-body p-4">
+          <div class="alert alert-secondary py-2 small mb-3">
+            <i class="bi bi-info-circle me-1"></i>
+            As an Administrator, you can assign an owner to legacy unassigned cases or transfer ownership of case <strong>{{ case.case_id }}</strong> to another investigator.
           </div>
           <div class="mb-3">
-            <label class="form-label text-muted small fw-semibold">DETAILED DESCRIPTION &amp; SUPPORTING EVIDENCE</label>
-            <textarea name="description" rows="3" class="form-control bg-secondary text-light border-0" placeholder="Describe factual observations, quotes, and metadata..." required></textarea>
-          </div>
-          <div class="row g-2 mb-3">
-            <div class="col-md-6">
-              <label class="form-label text-muted small fw-semibold">RISK LEVEL</label>
-              <select name="risk_level" class="form-select bg-secondary text-light border-0">
-                <option value="LOW">LOW</option>
-                <option value="MEDIUM" selected>MEDIUM</option>
-                <option value="HIGH">HIGH</option>
-                <option value="CRITICAL">CRITICAL</option>
-              </select>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label text-muted small fw-semibold">CATEGORY</label>
-              <select name="category" class="form-select bg-secondary text-light border-0">
-                <option value="sensitive_data">Sensitive Data</option>
-                <option value="off_hours">Off-Hours Activity</option>
-                <option value="external_contact">External Contact</option>
-                <option value="suspicious_attachment">Suspicious Attachment</option>
-                <option value="deletion_event">Anti-Forensics</option>
-                <option value="unauthorized_transfer">Exfiltration Link</option>
-                <option value="general">General</option>
-              </select>
+            <label class="form-label small fw-bold text-muted text-uppercase">Current Owner</label>
+            <div class="form-control bg-light text-muted">
+              {{ case.owner.full_name if case.owner else (case.created_by ~ ' (Legacy / Ownerless)') }}
             </div>
           </div>
-          <div class="mb-2">
-            <label class="form-label text-muted small fw-semibold">ASSOCIATED EVIDENCE ID (Optional)</label>
-            <select name="evidence_id" class="form-select bg-secondary text-light border-0">
-              <option value="">Case Level (No specific file)</option>
-              {% for ev in evidence_items %}
-              <option value="{{ ev.evidence_id }}">{{ ev.evidence_id }} - {{ ev.filename }}</option>
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-muted text-uppercase">New Case Owner <span class="text-danger">*</span></label>
+            <select name="new_owner_id" class="form-select" required>
+              <option value="" disabled {% if not case.owner_id %}selected{% endif %}>Select user account...</option>
+              {% for u in active_users %}
+              <option value="{{ u.id }}" {% if case.owner_id == u.id %}selected{% endif %}>
+                {{ u.full_name }} (@{{ u.username }} &bull; {{ u.role }})
+              </option>
               {% endfor %}
             </select>
           </div>
         </div>
-        <div class="modal-footer border-secondary">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-danger">Record &amp; Seal in Ledger</button>
+        <div class="modal-footer border-top bg-light rounded-bottom-4">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm px-3">
+            <i class="bi bi-check-circle me-1"></i>Save Case Ownership
+          </button>
         </div>
       </form>
     </div>
   </div>
 </div>
+{% endif %}
 
-<!-- Add Note Modal -->
-<div class="modal fade" id="newNoteModal" tabindex="-1">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content bg-dark border-secondary text-light">
-      <form action="{{ url_for('investigation.add_note', case_id=case.case_id) }}" method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="modal-header border-secondary">
-          <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square text-warning me-2"></i>Add Investigator Field Note</h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-        </div>
-        <div class="modal-body">
-          <div class="mb-3">
-            <label class="form-label text-muted small fw-semibold">NOTE TYPE</label>
-            <select name="note_type" class="form-select bg-secondary text-light border-0">
-              <option value="observation">Factual Observation</option>
-              <option value="lead">Investigative Lead</option>
-              <option value="hypothesis">Analytical Hypothesis</option>
-              <option value="conclusion">Interim Conclusion</option>
-            </select>
-          </div>
-          <div class="mb-3">
-            <label class="form-label text-muted small fw-semibold">NOTE CONTENT</label>
-            <textarea name="content" rows="4" class="form-control bg-secondary text-light border-0" placeholder="Record examiner notes, corroborated logs, or interview takeaways..." required></textarea>
-          </div>
-        </div>
-        <div class="modal-footer border-secondary">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-warning text-dark fw-semibold">Save Note</button>
-        </div>
-      </form>
-    </div>
-  </div>
-</div>
 {% endblock %}

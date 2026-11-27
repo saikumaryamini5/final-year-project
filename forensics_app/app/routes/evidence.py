@@ -13,6 +13,7 @@ import io
 from app import db
 from app.models.evidence import Evidence
 from app.models.custody import CustodyEvent
+from app.models.investigation import Investigation
 from app.blockchain.ledger import LedgerBlock, CryptoLedger
 from app.utils.file_utils import (
     allowed_file, generate_evidence_id,
@@ -25,19 +26,29 @@ from app.utils.forensics import (
     export_audit_log_csv,
     generate_forensic_pdf_report,
 )
+from app.utils.security import (
+    login_required,
+    get_current_user,
+    filter_evidence_by_user,
+    filter_cases_by_user,
+    get_user_accessible_case_ids,
+    evidence_access_required,
+)
 
 evidence_bp = Blueprint("evidence", __name__)
 
 
 @evidence_bp.route("/")
+@login_required
 def list_evidence():
-    """Display the full evidence inventory table."""
+    """Display the full evidence inventory table filtered per authorized user."""
+    user = get_current_user()
     page = request.args.get("page", 1, type=int)
     per_page = current_app.config.get("ITEMS_PER_PAGE", 20)
     status_filter = request.args.get("status", "")
     case_filter = request.args.get("case_id", "")
 
-    query = Evidence.query
+    query = filter_evidence_by_user(Evidence.query, user)
     if status_filter:
         query = query.filter_by(status=status_filter)
     if case_filter:
@@ -48,9 +59,8 @@ def list_evidence():
         .paginate(page=page, per_page=per_page, error_out=False)
     )
 
-    # Collect unique case IDs for the filter dropdown
-    all_cases = db.session.query(Evidence.case_id).distinct().all()
-    case_ids = [c[0] for c in all_cases]
+    # Collect accessible unique case IDs for the filter dropdown
+    case_ids = get_user_accessible_case_ids(user)
 
     return render_template(
         "evidence/list.html",
@@ -63,6 +73,7 @@ def list_evidence():
 
 
 @evidence_bp.route("/upload", methods=["GET", "POST"])
+@login_required
 def upload():
     """
     Evidence upload form.
@@ -74,8 +85,10 @@ def upload():
       - File extension whitelist enforced.
       - Max file size enforced by Flask config MAX_CONTENT_LENGTH.
       - Filename sanitized with Werkzeug's secure_filename.
-      - Uploaded files are NEVER executed.
+      - Uploaded files are NEVER executed and set to read-only.
+      - User ownership bound to evidence record.
     """
+    user = get_current_user()
     if request.method == "POST":
         # --- Input validation ---
         if "evidence_file" not in request.files:
@@ -96,10 +109,16 @@ def upload():
             return redirect(url_for("evidence.upload"))
 
         # Collect form fields with defaults
-        uploaded_by = request.form.get("uploaded_by", "Unknown Investigator").strip()
+        uploaded_by = (request.form.get("uploaded_by") or (user.username if user else "Unknown Investigator")).strip()
         case_id = request.form.get("case_id", "CASE-UNASSIGNED").strip()
         source_platform = request.form.get("source_platform", "Unknown").strip()
         notes = request.form.get("notes", "").strip()
+
+        # Authorization check: verify user has access to target case
+        if case_id and case_id != "CASE-UNASSIGNED" and user:
+            if not user.can_access_case(case_id):
+                flash(f"Access Denied: You cannot assign evidence to case '{case_id}' because you do not have permission to access it.", "danger")
+                return redirect(url_for("evidence.upload"))
 
         # Phase 6: Acquisition Metadata
         acquisition_method = request.form.get("acquisition_method", "Logical Forensics Export").strip()
@@ -137,6 +156,7 @@ def upload():
             evidence = Evidence(
                 evidence_id=evidence_id,
                 case_id=case_id,
+                owner_id=user.id if user else None,
                 filename=safe_name,
                 original_filename=file.filename,
                 file_type=file_type,
@@ -209,6 +229,8 @@ def upload():
                     "warning"
                 )
 
+            if request.form.get("return_to_case") and case_id != "CASE-UNASSIGNED":
+                return redirect(url_for("investigation.case_detail", case_id=case_id))
             return redirect(url_for("evidence.detail", evidence_id=evidence_id))
 
         except Exception as exc:
@@ -217,11 +239,20 @@ def upload():
             flash(f"Upload failed: {str(exc)}", "danger")
             return redirect(url_for("evidence.upload"))
 
-    # GET — render empty upload form
-    return render_template("evidence/upload.html", page_title="Upload Evidence")
+    # GET — render upload form with accessible cases populated
+    accessible_cases = filter_cases_by_user(Investigation.query, user).order_by(Investigation.created_at.desc()).all()
+    preselected_case_id = request.args.get("case_id", "").strip()
+    return render_template(
+        "evidence/upload.html",
+        page_title="Upload Evidence",
+        accessible_cases=accessible_cases,
+        preselected_case_id=preselected_case_id,
+    )
 
 
 @evidence_bp.route("/<evidence_id>")
+@login_required
+@evidence_access_required
 def detail(evidence_id):
     """Detail view for a single evidence item, including its custody chain."""
     evidence = Evidence.query.filter_by(evidence_id=evidence_id).first_or_404()
@@ -278,7 +309,25 @@ def detail(evidence_id):
     )
 
 
+@evidence_bp.route("/<evidence_id>/download")
+@login_required
+@evidence_access_required
+def download_evidence(evidence_id):
+    """Secure direct download for raw evidence files."""
+    evidence = Evidence.query.filter_by(evidence_id=evidence_id).first_or_404()
+    if not evidence.storage_path or not os.path.exists(evidence.storage_path):
+        flash("Physical evidence file missing from storage.", "danger")
+        return redirect(url_for("evidence.detail", evidence_id=evidence_id))
+    return send_file(
+        evidence.storage_path,
+        as_attachment=True,
+        download_name=evidence.original_filename or evidence.filename
+    )
+
+
 @evidence_bp.route("/<evidence_id>/verify", methods=["POST"])
+@login_required
+@evidence_access_required
 def verify_hash(evidence_id):
     """
     Re-compute the SHA-256 hash of a stored evidence file and compare it
@@ -303,6 +352,8 @@ def verify_hash(evidence_id):
 
 
 @evidence_bp.route("/<evidence_id>/verify-advanced", methods=["POST"])
+@login_required
+@evidence_access_required
 def verify_hash_advanced(evidence_id):
     """
     Phase 7: Advanced Zero-Trust Evidence Authentication.
@@ -318,6 +369,8 @@ def verify_hash_advanced(evidence_id):
 
 
 @evidence_bp.route("/<evidence_id>/compare", methods=["GET", "POST"])
+@login_required
+@evidence_access_required
 def compare_file(evidence_id):
     """
     Original vs Modified File Integrity Comparison.
@@ -351,6 +404,8 @@ def compare_file(evidence_id):
 
 
 @evidence_bp.route("/<evidence_id>/timeline")
+@login_required
+@evidence_access_required
 def evidence_timeline(evidence_id):
     """Forensic Custody Timeline for a specific evidence item."""
     evidence = Evidence.query.filter_by(evidence_id=evidence_id).first_or_404()
@@ -376,6 +431,8 @@ def evidence_timeline(evidence_id):
 
 
 @evidence_bp.route("/<evidence_id>/audit/json")
+@login_required
+@evidence_access_required
 def export_evidence_audit_json(evidence_id):
     """Export complete audit log for this evidence item as JSON."""
     Evidence.query.filter_by(evidence_id=evidence_id).first_or_404()
@@ -388,6 +445,8 @@ def export_evidence_audit_json(evidence_id):
 
 
 @evidence_bp.route("/<evidence_id>/audit/csv")
+@login_required
+@evidence_access_required
 def export_evidence_audit_csv(evidence_id):
     """Export complete audit log for this evidence item as CSV."""
     Evidence.query.filter_by(evidence_id=evidence_id).first_or_404()
@@ -400,10 +459,11 @@ def export_evidence_audit_csv(evidence_id):
 
 
 @evidence_bp.route("/<evidence_id>/report/pdf")
+@login_required
+@evidence_access_required
 def download_pdf_report(evidence_id):
     """Generate and download court-ready Forensic Integrity Report PDF."""
     evidence = Evidence.query.filter_by(evidence_id=evidence_id).first_or_404()
-    # Check current disk integrity for the report
     integrity_res = verify_evidence_file_integrity(evidence) if (evidence.storage_path and os.path.exists(evidence.storage_path)) else None
     pdf_bytes = generate_forensic_pdf_report(evidence, integrity_result=integrity_res)
     return Response(
@@ -414,6 +474,8 @@ def download_pdf_report(evidence_id):
 
 
 @evidence_bp.route("/<evidence_id>/verification-history")
+@login_required
+@evidence_access_required
 def verification_history(evidence_id):
     """Retrieve full verification history logs for a specific evidence item."""
     evidence = Evidence.query.filter_by(evidence_id=evidence_id).first_or_404()
@@ -423,10 +485,4 @@ def verification_history(evidence_id):
         "total_verifications": len(logs),
         "history": logs,
     })
-    
-    return send_file(
-        io.BytesIO(pdf_bytes),
-        mimetype="application/pdf",
-        as_attachment=True,
-        download_name=f"{evidence_id}_Forensic_Integrity_Report.pdf",
-    )
+

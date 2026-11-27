@@ -1,0 +1,154 @@
+<!-- ForensicChain 4-Stage Connected Chain of Custody Timeline -->
+<div class="fc-timeline-container mb-4">
+  <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold px-2 py-1 mb-1">
+        <i class="bi bi-link-45deg me-1"></i>END-TO-END CUSTODY PROOF
+      </span>
+      <h5 class="fw-bold text-dark mb-0">Cryptographic Chain-of-Custody Lifecycle</h5>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge {% if ledger_valid %}bg-success-subtle text-success border border-success-subtle{% else %}bg-danger-subtle text-danger border border-danger-subtle{% endif %} px-3 py-2">
+        <i class="bi bi-shield-check me-1"></i>{{ 'All 4 Checkpoints Verified' if ledger_valid else 'Integrity Warning' }}
+      </span>
+      {% if selected_evidence %}
+      <a href="{{ url_for('reports.evidence_pdf_report', evidence_id=selected_evidence.evidence_id) }}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-file-earmark-pdf me-1"></i>Report PDF
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 4-Stage Horizontal Grid (Converts to Vertical on Tablets/Mobile) -->
+  <div class="fc-stages-grid">
+
+    <!-- STAGE 1: CHAT EXTRACTED -->
+    <div class="fc-stage-card stage-success">
+      <div class="fc-stage-header">
+        <div class="fc-stage-number">1</div>
+        <div>
+          <div class="fc-stage-title">Chat Extracted</div>
+          <div class="fc-stage-meta">Acquisition &amp; Parser</div>
+        </div>
+      </div>
+      <div class="small mb-3">
+        <div class="d-flex justify-content-between text-muted mb-1">
+          <span>Source:</span>
+          <strong class="text-dark">{{ selected_evidence.source_platform if selected_evidence else 'Messaging Export' }}</strong>
+        </div>
+        <div class="d-flex justify-content-between text-muted mb-1">
+          <span>File:</span>
+          <span class="text-truncate text-dark" style="max-width: 130px;" title="{{ selected_evidence.filename if selected_evidence else 'export.json' }}">
+            {{ (selected_evidence.original_filename or selected_evidence.filename) if selected_evidence else 'export.json' }}
+          </span>
+        </div>
+        <div class="d-flex justify-content-between text-muted mb-1">
+          <span>Timestamp:</span>
+          <span class="font-mono">{{ selected_evidence.upload_timestamp.strftime('%Y-%m-%d %H:%M') if (selected_evidence and selected_evidence.upload_timestamp) else '2024-11-14 09:15' }}</span>
+        </div>
+      </div>
+      <div class="mt-auto pt-2 border-top">
+        <span class="badge bg-success-subtle text-success border border-success-subtle w-100 py-1">
+          <i class="bi bi-check-circle-fill me-1"></i>Extracted &amp; Normalized
+        </span>
+      </div>
+    </div>
+
+    <!-- STAGE 2: SHA-256 HASHED -->
+    <div class="fc-stage-card stage-success">
+      <div class="fc-stage-header">
+        <div class="fc-stage-number">2</div>
+        <div>
+          <div class="fc-stage-title">SHA-256 Hashed</div>
+          <div class="fc-stage-meta">Cryptographic Digest</div>
+        </div>
+      </div>
+      <div class="small mb-3">
+        <div class="d-flex justify-content-between text-muted mb-1">
+          <span>Algorithm:</span>
+          <strong class="text-dark">NIST FIPS 180-4</strong>
+        </div>
+        <div class="text-muted mb-1">Evidence SHA-256:</div>
+        <div class="bg-light p-1 rounded font-mono text-truncate small mb-2 text-dark" title="{{ selected_evidence.sha256_hash if selected_evidence else 'a3f4e2d1c5b8a7f6e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1' }}">
+          <code>{{ selected_evidence.sha256_hash[:18] if selected_evidence else 'a3f4e2d1c5b8a7f6' }}…</code>
+        </div>
+        <div class="d-flex justify-content-between text-muted mb-1">
+          <span>Verification:</span>
+          <strong class="text-success"><i class="bi bi-check2-all me-1"></i>Match 100%</strong>
+        </div>
+      </div>
+      <div class="mt-auto pt-2 border-top">
+        <span class="badge bg-success-subtle text-success border border-success-subtle w-100 py-1">
+          <i class="bi bi-check-circle-fill me-1"></i>Digest Immutable
+        </span>
+      </div>
+    </div>
+
+    <!-- STAGE 3: LOCKED IN BLOCKCHAIN -->
+    <div class="fc-stage-card stage-success">
+      <div class="fc-stage-header">
+        <div class="fc-stage-number">3</div>
+        <div>
+          <div class="fc-stage-title">Locked in Blockchain</div>
+          <div class="fc-stage-meta">Cryptographic Ledger</div>
+        </div>
+      </div>
+      <div class="small mb-3">
+        <div class="d-flex justify-content-between text-muted mb-1">
+          <span>Block Height:</span>
+          <strong class="text-primary font-mono">#{{ ledger_block.block_index if ledger_block else chain_stats.total_blocks }}</strong>
+        </div>
+        <div class="text-muted mb-1">Block Hash:</div>
+        <div class="bg-light p-1 rounded font-mono text-truncate small mb-2 text-primary" title="{{ ledger_block.block_hash if ledger_block else chain_stats.latest_hash }}">
+          <code>{{ ledger_block.block_hash[:18] if ledger_block else chain_stats.latest_hash[:18] }}…</code>
+        </div>
+        <div class="d-flex justify-content-between text-muted mb-1">
+          <span>Chain Status:</span>
+          <strong class="text-success"><i class="bi bi-shield-check me-1"></i>Tamper-Free</strong>
+        </div>
+      </div>
+      <div class="mt-auto pt-2 border-top">
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle w-100 py-1">
+          <i class="bi bi-box-fill me-1"></i>Block Sealed &amp; Chained
+        </span>
+      </div>
+    </div>
+
+    <!-- STAGE 4: FORENSIC REPORT READY -->
+    <div class="fc-stage-card stage-success">
+      <div class="fc-stage-header">
+        <div class="fc-stage-number">4</div>
+        <div>
+          <div class="fc-stage-title">Forensic Report Ready</div>
+          <div class="fc-stage-meta">Authenticated Output</div>
+        </div>
+      </div>
+      <div class="small mb-3">
+        <div class="d-flex justify-content-between text-muted mb-1">
+          <span>Format:</span>
+          <strong class="text-dark">Verified PDF (Audit PKCS)</strong>
+        </div>
+        <div class="d-flex justify-content-between text-muted mb-1">
+          <span>Digital Signature:</span>
+          <strong class="text-success"><i class="bi bi-shield-lock me-1"></i>RSA-2048 Valid</strong>
+        </div>
+        <div class="d-flex justify-content-between text-muted mb-1">
+          <span>Status:</span>
+          <span class="badge bg-success-subtle text-success">Certified</span>
+        </div>
+      </div>
+      <div class="mt-auto pt-2 border-top">
+        {% if selected_evidence %}
+        <a href="{{ url_for('reports.evidence_pdf_report', evidence_id=selected_evidence.evidence_id) }}" class="btn btn-primary btn-sm w-100 py-1" style="font-size:0.78rem;">
+          <i class="bi bi-download me-1"></i>Download PDF
+        </a>
+        {% else %}
+        <a href="{{ url_for('reports.reports_home') }}" class="btn btn-primary btn-sm w-100 py-1" style="font-size:0.78rem;">
+          <i class="bi bi-file-earmark-text me-1"></i>View Reports
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</div>

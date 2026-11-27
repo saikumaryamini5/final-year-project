@@ -18,6 +18,7 @@ from flask import (
 )
 from app import db
 from app.blockchain.ledger import LedgerBlock, CryptoLedger
+from app.utils.security import login_required
 
 blockchain_bp = Blueprint("blockchain", __name__)
 
@@ -27,22 +28,42 @@ blockchain_bp = Blueprint("blockchain", __name__)
 # ---------------------------------------------------------------------------
 
 @blockchain_bp.route("/")
+@login_required
 def ledger_dashboard():
     """
     Main blockchain / chain-of-custody ledger dashboard.
     Shows block list, chain statistics, and latest verification status.
+    Uses safe pagination without calling len() on QueryPagination objects.
     """
-    stats  = CryptoLedger.get_chain_stats()
+    stats = CryptoLedger.get_chain_stats()
+
+    # Safe page parameter handling
+    try:
+        page = request.args.get("page", 1, type=int)
+        if page is None or page < 1:
+            page = 1
+    except (TypeError, ValueError):
+        page = 1
+
+    # Safe per_page parameter handling
+    allowed_per_page = [10, 20, 25, 50, 100]
+    try:
+        per_page = request.args.get("per_page", 20, type=int)
+        if per_page not in allowed_per_page:
+            per_page = 20
+    except (TypeError, ValueError):
+        per_page = 20
 
     # Paginate blocks (newest first for display, but chain links are asc)
-    page     = request.args.get("page", 1, type=int)
-    per_page = 20
     blocks_paginated = (
         LedgerBlock.query
         .filter(LedgerBlock.block_index >= 0)
         .order_by(LedgerBlock.block_index.desc())
         .paginate(page=page, per_page=per_page, error_out=False)
     )
+
+    blocks = blocks_paginated.items
+    total_blocks = blocks_paginated.total
 
     # Retrieve last verification result from session/db if available
     last_verify = _get_last_verification_cache()
@@ -51,8 +72,11 @@ def ledger_dashboard():
         "blockchain/dashboard.html",
         page_title      = "Blockchain Ledger",
         stats           = stats,
-        blocks          = blocks_paginated,
+        blocks          = blocks,
+        pagination      = blocks_paginated,
+        total_blocks    = total_blocks,
         last_verify     = last_verify,
+        current_per_page= per_page,
     )
 
 
@@ -61,6 +85,7 @@ def ledger_dashboard():
 # ---------------------------------------------------------------------------
 
 @blockchain_bp.route("/verify", methods=["POST"])
+@login_required
 def verify_ledger():
     """
     Trigger a full cryptographic integrity verification of the ledger.
@@ -83,6 +108,7 @@ def verify_ledger():
 
 
 @blockchain_bp.route("/verify-evidence/<evidence_id>")
+@login_required
 def verify_evidence_chain(evidence_id: str):
     """Phase 7: Return evidence-specific custody chain verification result."""
     res = CryptoLedger.verify_evidence_custody_chain(evidence_id)
@@ -90,6 +116,7 @@ def verify_evidence_chain(evidence_id: str):
 
 
 @blockchain_bp.route("/export-verification")
+@login_required
 def export_verification():
     """Phase 7: Export complete blockchain verification results."""
     res = CryptoLedger.export_ledger_verification_report()
@@ -101,6 +128,7 @@ def export_verification():
 # ---------------------------------------------------------------------------
 
 @blockchain_bp.route("/block/<int:block_index>")
+@login_required
 def block_detail(block_index: int):
     """Detail view for a single ledger block including raw payload hash."""
     block = LedgerBlock.query.filter_by(block_index=block_index).first_or_404()

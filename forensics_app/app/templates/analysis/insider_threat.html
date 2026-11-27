@@ -1,75 +1,138 @@
 {% extends "base.html" %}
-{% block page_icon %}<i class="bi bi-person-exclamation me-2 text-warning"></i>{% endblock %}
+{% block title %}Insider Threat Analysis | ForensicChain{% endblock %}
+{% block page_icon %}<i class="bi bi-person-exclamation me-2 text-primary"></i>{% endblock %}
 
 {% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="fw-bold mb-1" style="color: var(--fc-text);">
+      <i class="bi bi-shield-shaded text-primary me-2"></i>Insider Threat Behavioral Intelligence
+    </h4>
+    <p class="text-muted small mb-0">High-Risk Case Scoring, Behavioral Anomalies &amp; Multi-Source Threat Attribution</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('investigation.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-speedometer2 me-1"></i>Threat Dashboard
+    </a>
+    <a href="{{ url_for('analysis.analysis_home') }}" class="btn btn-primary btn-sm">
+      <i class="bi bi-shield-check me-1"></i>Verification Workspace
+    </a>
+  </div>
+</div>
 
 <!-- Stats Row -->
 <div class="row g-3 mb-4">
   <div class="col-sm-4">
-    <div class="fc-stat-card fc-stat-red">
-      <div class="fc-stat-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+    <div class="fc-stat-card">
+      <div class="fc-stat-icon" style="background: #FEE2E2; color: #DC2626;">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+      </div>
       <div class="fc-stat-body">
-        <div class="fc-stat-value">{{ critical_count }}</div>
-        <div class="fc-stat-label">Critical Cases</div>
+        <div class="fc-stat-value" style="color: #DC2626;">{{ critical_count }}</div>
+        <div class="fc-stat-label">Critical Severity Cases</div>
       </div>
     </div>
   </div>
   <div class="col-sm-4">
-    <div class="fc-stat-card fc-stat-yellow">
-      <div class="fc-stat-icon"><i class="bi bi-person-exclamation"></i></div>
+    <div class="fc-stat-card">
+      <div class="fc-stat-icon" style="background: #FEF3C7; color: #D97706;">
+        <i class="bi bi-person-exclamation"></i>
+      </div>
       <div class="fc-stat-body">
-        <div class="fc-stat-value">{{ active_count }}</div>
+        <div class="fc-stat-value" style="color: #D97706;">{{ active_count }}</div>
         <div class="fc-stat-label">Active Investigations</div>
       </div>
     </div>
   </div>
   <div class="col-sm-4">
-    <div class="fc-stat-card fc-stat-blue">
-      <div class="fc-stat-icon"><i class="bi bi-journals"></i></div>
+    <div class="fc-stat-card">
+      <div class="fc-stat-icon" style="background: #EAF1FF; color: var(--fc-primary);">
+        <i class="bi bi-folder-fill"></i>
+      </div>
       <div class="fc-stat-body">
         <div class="fc-stat-value">{{ investigations | length }}</div>
-        <div class="fc-stat-label">Total Cases</div>
+        <div class="fc-stat-label">Total Threat Cases</div>
       </div>
     </div>
   </div>
 </div>
 
 <!-- Investigations Table -->
-<div class="fc-panel">
-  <div class="fc-panel-header">
-    <h6 class="mb-0 text-light fw-semibold">
-      <i class="bi bi-person-exclamation me-2 text-warning"></i>Insider Threat Investigations
-    </h6>
+<div class="fc-card">
+  <div class="fc-card-header d-flex justify-content-between align-items-center">
+    <span class="fc-card-title">
+      <i class="bi bi-list-check text-primary me-2"></i>Monitored Corporate Insider Threat Investigations
+    </span>
+    <span class="badge" style="background: var(--fc-secondary); color: var(--fc-primary); font-weight:600;">
+      {{ investigations | length }} Active Files
+    </span>
   </div>
-  <div class="fc-panel-body p-0">
+  <div class="fc-card-body p-0">
     <div class="table-responsive">
-      <table class="table fc-table mb-0">
+      <table class="table fc-table mb-0 align-middle">
         <thead>
           <tr>
-            <th>Case ID</th>
+            <th class="ps-3">Case ID</th>
             <th>Title</th>
             <th>Description</th>
             <th>Severity</th>
             <th>Status</th>
             <th>Assigned To</th>
             <th>Created</th>
+            <th class="text-end pe-3">Actions</th>
           </tr>
         </thead>
         <tbody>
           {% for inv in investigations %}
           <tr>
-            <td class="font-mono text-warning small fw-bold">{{ inv.case_id }}</td>
-            <td class="text-light small fw-semibold">{{ inv.title }}</td>
-            <td class="text-muted small" style="max-width:280px;">
-              <span title="{{ inv.description }}">{{ (inv.description or '') | truncate(80) }}</span>
+            <td class="ps-3 font-mono fw-bold" style="color: var(--fc-primary);">
+              <a href="{{ url_for('investigation.case_detail', case_id=inv.case_id) }}" class="text-decoration-none" style="color: var(--fc-primary);">
+                {{ inv.case_id }}
+              </a>
             </td>
-            <td><span class="fc-badge fc-badge-{{ inv.severity }}">{{ inv.severity | title }}</span></td>
-            <td><span class="fc-badge fc-badge-{{ inv.status }}">{{ inv.status | title }}</span></td>
-            <td class="text-muted small">{{ inv.assigned_to or '—' }}</td>
-            <td class="text-muted small">{{ inv.created_at.strftime('%Y-%m-%d') }}</td>
+            <td class="fw-semibold" style="color: var(--fc-text);">
+              <a href="{{ url_for('investigation.case_detail', case_id=inv.case_id) }}" class="text-decoration-none" style="color: inherit;">
+                {{ inv.title }}
+              </a>
+            </td>
+            <td class="text-muted small" style="max-width:300px;">
+              <span title="{{ inv.description }}">{{ (inv.description or 'No case narrative provided.') | truncate(75) }}</span>
+            </td>
+            <td>
+              {% if inv.severity == 'critical' or inv.severity == 'CRITICAL' %}
+                <span class="badge" style="background: #FEE2E2; color: #DC2626; font-weight: 600;">Critical</span>
+              {% elif inv.severity == 'high' or inv.severity == 'HIGH' %}
+                <span class="badge" style="background: #FFEDD5; color: #EA580C; font-weight: 600;">High</span>
+              {% elif inv.severity == 'medium' or inv.severity == 'MEDIUM' %}
+                <span class="badge" style="background: #FEF3C7; color: #D97706; font-weight: 600;">Medium</span>
+              {% else %}
+                <span class="badge" style="background: #EAF1FF; color: var(--fc-primary); font-weight: 600;">Low</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if inv.status == 'active' or inv.status == 'open' %}
+                <span class="badge" style="background: #DCFCE7; color: #15803D; font-weight: 600;">Active</span>
+              {% elif inv.status == 'under_review' %}
+                <span class="badge" style="background: #FEF3C7; color: #D97706; font-weight: 600;">Under Review</span>
+              {% else %}
+                <span class="badge" style="background: #F1F5F9; color: #475569; font-weight: 600;">{{ inv.status | title }}</span>
+              {% endif %}
+            </td>
+            <td class="text-muted small">{{ inv.assigned_to or 'Unassigned' }}</td>
+            <td class="text-muted small font-mono">{{ inv.created_at.strftime('%Y-%m-%d') }}</td>
+            <td class="text-end pe-3">
+              <a href="{{ url_for('investigation.case_detail', case_id=inv.case_id) }}" class="btn btn-outline-primary btn-sm py-1 px-2" title="Inspect Case Workspace">
+                <i class="bi bi-box-arrow-in-right"></i> Open
+              </a>
+            </td>
           </tr>
           {% else %}
-          <tr><td colspan="7" class="text-center text-muted py-4">No investigation cases found.</td></tr>
+          <tr>
+            <td colspan="8" class="text-center text-muted py-5">
+              <i class="bi bi-shield-check display-6 d-block mb-2 text-success opacity-50"></i>
+              No insider threat investigation cases found.
+            </td>
+          </tr>
           {% endfor %}
         </tbody>
       </table>
