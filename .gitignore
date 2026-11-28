@@ -16,3 +16,6 @@ tests/*.db
 forensics_app/instance/
 forensics_app/synthetic/
 synthetic/
+# ForensicChain uploaded evidence - never commit
+forensics_app/app/uploads/
+forensics_app/uploads/
